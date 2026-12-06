@@ -1,0 +1,41 @@
+// Salvataggio su file. Su iPhone usa il foglio di condivisione (da lì "Salva su File");
+// dove non c'è, scarica il file.
+
+export async function salvaFile(nome, contenuto, tipo = 'text/plain') {
+  const blob = new Blob([contenuto], { type: `${tipo};charset=utf-8` });
+  const file = new File([blob], nome, { type: tipo });
+
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title: nome });
+      return 'condiviso';
+    } catch (e) {
+      if (e && e.name === 'AbortError') return 'annullato';
+      // se la condivisione fallisce per altri motivi, si prova a scaricare
+    }
+  }
+
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = nome;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return 'scaricato';
+}
+
+/** Apre la scelta di un file e ne restituisce il testo (null se annullato). */
+export function scegliFile(accetta = '.json,application/json') {
+  return new Promise((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = accetta;
+    input.onchange = async () => {
+      const f = input.files && input.files[0];
+      resolve(f ? await f.text() : null);
+    };
+    input.click();
+  });
+}
