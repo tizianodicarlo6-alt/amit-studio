@@ -5,6 +5,11 @@ import ListaPage from './pages/ListaPage.jsx';
 import NotaPage from './pages/NotaPage.jsx';
 import './styles.css';
 
+// Chiede al browser di non cancellare i testi per liberare spazio (su iPhone Safari può farlo dopo giorni di non uso).
+if (navigator.storage && navigator.storage.persist) {
+  navigator.storage.persist().catch(() => {});
+}
+
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <HashRouter>

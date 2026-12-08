@@ -26,12 +26,15 @@ export default function NotaPage() {
 
   useEffect(() => {
     let attivo = true;
-    db.note.get(id).then((n) => {
-      if (!attivo) return;
-      setNota(n || null);
-      setTesto(n ? n.testo : '');
-      ultimo.current = n ? n.testo : '';
-    });
+    const carica = Number.isInteger(id) ? db.note.get(id) : Promise.resolve(null);
+    carica
+      .catch(() => null)
+      .then((n) => {
+        if (!attivo) return;
+        setNota(n || null);
+        setTesto(n ? n.testo : '');
+        ultimo.current = n ? n.testo : '';
+      });
     return () => {
       attivo = false;
     };
@@ -43,6 +46,30 @@ export default function NotaPage() {
       area.current.focus();
     }
   }, [nota, location.state]);
+
+  // Se si passa a un'altra app o si blocca il telefono, salva subito: iOS può chiudere l'app in background.
+  useEffect(() => {
+    const salvaSeNascosta = () => {
+      if (document.visibilityState === 'hidden' && timer.current) {
+        clearTimeout(timer.current);
+        timer.current = null;
+        salvaTesto(id, ultimo.current);
+      }
+    };
+    const salvaUscendo = () => {
+      if (timer.current) {
+        clearTimeout(timer.current);
+        timer.current = null;
+        salvaTesto(id, ultimo.current);
+      }
+    };
+    document.addEventListener('visibilitychange', salvaSeNascosta);
+    window.addEventListener('pagehide', salvaUscendo);
+    return () => {
+      document.removeEventListener('visibilitychange', salvaSeNascosta);
+      window.removeEventListener('pagehide', salvaUscendo);
+    };
+  }, [id]);
 
   // Uscendo: salva subito quello che resta (le note vuote le toglie la lista).
   useEffect(() => {
@@ -89,7 +116,8 @@ export default function NotaPage() {
 
   async function esporta() {
     setMenu(false);
-    await salvaOra();
+    // Niente attese prima della condivisione, altrimenti Safari la blocca; il salvataggio parte in parallelo.
+    salvaOra();
     const esito = await salvaFile(nomeFile(testo), testo);
     if (esito === 'scaricato') mostra('File scaricato.');
   }

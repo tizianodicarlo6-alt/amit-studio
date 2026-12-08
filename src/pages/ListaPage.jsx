@@ -36,7 +36,8 @@ export default function ListaPage({ finiti = false }) {
 
   async function salvaBackup() {
     setMenu(false);
-    const note = await db.note.toArray();
+    // Usa le note già caricate: niente attese prima della condivisione, altrimenti Safari la blocca.
+    const note = tutte || [];
     const oggi = new Date().toISOString().slice(0, 10);
     const esito = await salvaFile(`amit-backup-${oggi}.json`, JSON.stringify(creaBackup(note), null, 1), 'application/json');
     if (esito === 'scaricato') mostra('Backup scaricato.');
@@ -138,7 +139,8 @@ export default function ListaPage({ finiti = false }) {
           Ripristina da un backup
         </button>
         <p className="foglio-nota">
-          I testi stanno solo su questo telefono. Salva un backup ogni tanto, così non li perdi se cambi telefono.
+          I testi stanno solo su questo telefono. Usa l'app dall'icona sulla schermata Home e salva un backup ogni
+          tanto, così non li perdi se cambi telefono.
         </p>
       </Foglio>
     </div>

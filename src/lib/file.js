@@ -32,10 +32,18 @@ export function scegliFile(accetta = '.json,application/json') {
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = accetta;
-    input.onchange = async () => {
-      const f = input.files && input.files[0];
-      resolve(f ? await f.text() : null);
+    input.style.display = 'none';
+    // Su alcune versioni di iOS il campo deve stare nella pagina, altrimenti la scelta non arriva.
+    document.body.appendChild(input);
+    const fine = (valore) => {
+      input.remove();
+      resolve(valore);
     };
+    input.addEventListener('change', async () => {
+      const f = input.files && input.files[0];
+      fine(f ? await f.text() : null);
+    });
+    input.addEventListener('cancel', () => fine(null));
     input.click();
   });
 }
