@@ -24,6 +24,17 @@ di riferimento: non va modificata.
 4. Dopo, solo se la scrittura funziona: provino vocale (si salva come file sul telefono, NON si manda allo studio),
    tasto per prenotare una sessione in studio, bozze di beat da mandare ai producer di Ombre Sonore.
 
+## Metodo di lavoro (per ogni funzione nuova)
+1. **Ricerca**: agente `esploratore-app` (come fanno le altre app, idee da adattare); se si inizia una fase nuova,
+   anche `cercatore-skill` (strumenti utili).
+2. **Piano**: modalità Piano, poi Kraken approva prima che si scriva codice.
+3. **Test prima del codice** per la logica in `src/lib/` (soprattutto rime e sillabe, con versi veri).
+4. **Codice**, poi la skill `/verifica` (test, build, prova a misura di iPhone con screenshot).
+5. **Revisione**: agente `revisore` sulle modifiche, poi push su main.
+6. Kraken prova sull'iPhone: il suo giudizio conta più dei test.
+
+Livello di ragionamento: medio per le cose normali, alto per la logica difficile (analisi delle rime).
+
 ## Comandi
 - `npm install` — la prima volta
 - `npm run dev` — prova in locale
