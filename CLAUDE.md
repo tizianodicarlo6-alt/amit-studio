@@ -14,6 +14,21 @@ di riferimento: non va modificata.
 - L'app deve restare **minimale**: la scrittura viene prima di tutto. Niente funzioni non richieste; prima di aggiungere qualcosa di grosso, chiedi.
 - Niente emoji nell'interfaccia; testi dell'interfaccia in italiano.
 
+## Identità (richiesta di Kraken)
+- L'app **non deve sembrare generata da un'IA**: niente aspetto da modello generico (sfumature, card arrotondate tutte
+  uguali, icone di serie, frasi da marketing tipo "libera la tua creatività"). Deve sembrare fatta da chi il rap lo vive.
+- Deve essere **utile alla creatività artistica**: ogni funzione deve aiutare a scrivere meglio o a chiudere pezzi.
+- Deve trasmettere l'**identità di Amit Studio**. Il logo "AMS" è in stile gotico/blackletter, bianco su nero
+  (`public/icon-512.png`): l'app parte da lì, quindi niente colori a caso.
+- Riferimento: Instagram @amitrecording, "AMIT Studio | Registrazione, Mix e Master", studio a Roma con eventi
+  ogni mese (contest rap, live). Stile delle grafiche:
+  - costanti del marchio: **nero e bianco**, logo e scritte "AMIT STUDIO" in gotico, titoli in un font condensato
+    molto spesso in maiuscolo ("CONTEST RAP", "LISTINO PREZZI"), sottotitoli piccoli maiuscoli e spaziati;
+  - **il colore cambia a ogni evento** (rosa per il contest #05, verde per il #04, rosso per il 30/10): non è un
+    colore del marchio. L'app resta in bianco e nero; il colore arriva solo dai contenuti, per esempio ogni evento
+    nella Bacheca con il colore della sua serata.
+- **Tono: professionale**, da studio di registrazione. Niente slang forzato, niente frasi da marketing.
+
 ## Cosa deve fare (in ordine)
 1. **Scrivere** — fatto il passo 1: Note (la prima riga è il titolo, come l'app Note), Testi finiti
    ("Segna come finito"), blocchi separati da una riga vuota, ricerca (anche `-ore` per le finali), Salva su File, backup/ripristino.
@@ -21,7 +36,9 @@ di riferimento: non va modificata.
 3. Poi: "Analizza" (rime, assonanze, incastri, schema delle quartine, con la spiegazione delle tecniche e le parole evidenziate).
    Solo regole sull'italiano, niente AI, funziona offline. Dire chiaramente cosa non si può riconoscere (punchline, metafore).
    La logica rime della demo (`amit/src/lib/italiano.js`) è una base, ma sbaglia l'accento delle sdrucciole e dei dittonghi finali.
-4. Dopo, solo se la scrittura funziona: provino vocale (si salva come file sul telefono, NON si manda allo studio),
+4. **Bacheca** (idea di Kraken, da progettare): lo studio pubblica le uscite degli artisti che hanno registrato
+   da Amit e i propri eventi (contest, live), ognuno con il suo colore. Serve un modo semplice per i soci di pubblicare.
+5. Dopo, solo se la scrittura funziona: provino vocale (si salva come file sul telefono, NON si manda allo studio),
    tasto per prenotare una sessione in studio, bozze di beat da mandare ai producer di Ombre Sonore.
 
 ## Metodo di lavoro (per ogni funzione nuova)

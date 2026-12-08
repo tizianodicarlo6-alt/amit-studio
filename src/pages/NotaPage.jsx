@@ -139,8 +139,8 @@ export default function NotaPage() {
     return (
       <div className="pagina">
         <header className="testata">
-          <button className="tasto-testo" onClick={() => navigate('/')}>
-            <Icona nome="indietro" /> Note
+          <button className="tasto-testo etichetta" onClick={() => navigate('/')}>
+            <Icona nome="indietro" size={18} /> Testi
           </button>
         </header>
         <p className="vuoto">Questa nota non esiste più.</p>
@@ -153,15 +153,15 @@ export default function NotaPage() {
   return (
     <div className="pagina pagina-nota">
       <header className="testata">
-        <button className="tasto-testo" onClick={indietro}>
-          <Icona nome="indietro" /> {nota.finita ? 'Finiti' : 'Note'}
+        <button className="tasto-testo etichetta" onClick={indietro}>
+          <Icona nome="indietro" size={18} /> {nota.finita ? 'Finiti' : 'Testi'}
         </button>
         <button className="tasto-icona" aria-label="Altro" onClick={() => setMenu(true)}>
           <Icona nome="altro" />
         </button>
       </header>
 
-      {!!nota.finita && <div className="etichetta-finito">Testo finito</div>}
+      {!!nota.finita && <div className="etichetta-finito etichetta">Testo finito</div>}
 
       <textarea
         ref={area}
@@ -174,8 +174,8 @@ export default function NotaPage() {
         spellCheck={false}
       />
 
-      <footer className="piede">
-        {blocchi} {blocchi === 1 ? 'blocco' : 'blocchi'} · {righe} {righe === 1 ? 'riga' : 'righe'}
+      <footer className="piede etichetta">
+        {blocchi} {blocchi === 1 ? 'blocco' : 'blocchi'} · {righe} {righe === 1 ? 'barra' : 'barre'}
       </footer>
 
       {avviso && <div className="avviso" role="status">{avviso}</div>}
