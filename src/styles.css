@@ -9,7 +9,8 @@
   --spento: #57534d;
   --pericolo: #ff5c57;
   --titoli: 'Anton', 'Impact', 'Arial Narrow', sans-serif;
-  --testo: 'IBM Plex Sans', -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* Il carattere del sistema: su iPhone è quello dell'app Note (San Francisco). */
+  --testo: -apple-system, BlinkMacSystemFont, system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace;
   color-scheme: dark;
   -webkit-text-size-adjust: 100%;
@@ -119,16 +120,19 @@ a { color: inherit; text-decoration: none; }
 
 .vuoto { color: var(--tenue); text-align: center; margin-top: 56px; line-height: 1.5; }
 
+/* Tasto + rotondo in basso a destra, come in Note */
 .tasto-nuova {
   position: fixed;
-  left: 16px; right: 16px;
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 18px);
-  max-width: 648px; margin: 0 auto;
-  height: 54px;
+  right: max(20px, calc((100vw - 680px) / 2 + 20px));
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 22px);
+  width: 56px; height: 56px;
+  border-radius: 50%;
+  display: grid; place-items: center;
   background: var(--panna); color: var(--nero);
-  font-family: var(--titoli); font-size: 20px; letter-spacing: 0.04em; text-transform: uppercase;
+  box-shadow: 0 0 0 6px var(--nero);
+  transition: transform 0.12s ease;
 }
-.tasto-nuova:active { background: #d9d2c6; }
+.tasto-nuova:active { transform: scale(0.92); background: #d9d2c6; }
 
 /* Editor */
 .pagina-nota {
@@ -142,6 +146,14 @@ a { color: inherit; text-decoration: none; }
   border: 1px solid var(--panna);
   padding: 3px 8px; margin-bottom: 8px;
 }
+.campo-titolo {
+  width: 100%;
+  border: 0; outline: none; background: none;
+  color: var(--panna); caret-color: var(--panna);
+  font-family: var(--testo); font-size: 26px; font-weight: 700; letter-spacing: -0.01em;
+  padding: 6px 0 4px;
+}
+.campo-titolo::placeholder { color: var(--spento); }
 .editor {
   flex: 1; min-height: 0; width: 100%;
   resize: none; border: 0; outline: none;

@@ -2,30 +2,32 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { titolo, anteprima, blocchi, conteggi, cerca, nomeFile, normalizza, dataBreve } from './testo.js';
 
-test('il titolo è la prima riga scritta', () => {
-  assert.equal(titolo('\n\n  Stato d\'animo  \nseconda riga'), "Stato d'animo");
-  assert.equal(titolo(''), 'Nuova nota');
-  assert.equal(titolo('   \n  '), 'Nuova nota');
-  assert.ok(titolo('a'.repeat(200)).endsWith('…'));
+test('il titolo sta in un campo a parte', () => {
+  assert.equal(titolo({ titolo: "  Stato d'animo  ", testo: 'prima barra' }), "Stato d'animo");
+  assert.equal(titolo({ titolo: '', testo: 'prima barra' }), 'Senza titolo');
+  assert.equal(titolo({ testo: 'x' }), 'Senza titolo');
+  assert.ok(titolo({ titolo: 'a'.repeat(200) }).endsWith('…'));
 });
 
-test("l'anteprima è la seconda riga scritta", () => {
-  assert.equal(anteprima('Titolo\n\nprima barra\nseconda'), 'prima barra');
-  assert.equal(anteprima('Solo titolo'), '');
+test("l'anteprima è la prima barra scritta", () => {
+  assert.equal(anteprima('\n\nprima barra\nseconda'), 'prima barra');
+  assert.equal(anteprima(''), '');
 });
 
-test('i blocchi sono separati dalle righe vuote', () => {
+test('le barre sono tutte le righe scritte, anche la prima', () => {
+  const otto = 'una\ndue\ntre\nquattro\n\ncinque\nsei\nsette\notto';
+  assert.deepEqual(conteggi(otto), { blocchi: 2, righe: 8 });
   const t = 'uno\ndue\n\n\ntre\nquattro\ncinque\n   \nsei\n';
   assert.deepEqual(blocchi(t), [['uno', 'due'], ['tre', 'quattro', 'cinque'], ['sei']]);
   assert.deepEqual(blocchi(''), []);
-  assert.deepEqual(conteggi('Titolo\n\n' + t), { blocchi: 3, righe: 6 });
-  assert.deepEqual(conteggi('Solo titolo'), { blocchi: 0, righe: 0 });
+  assert.deepEqual(conteggi(t), { blocchi: 3, righe: 6 });
+  assert.deepEqual(conteggi(''), { blocchi: 0, righe: 0 });
 });
 
 test('la ricerca ignora maiuscole e accenti', () => {
   const note = [
-    { id: 1, testo: 'Città di notte\nle luci spente' },
-    { id: 2, testo: 'Altro\nniente' },
+    { id: 1, titolo: 'Notturno', testo: 'Città di notte\nle luci spente' },
+    { id: 2, titolo: 'Altro', testo: 'niente' },
   ];
   assert.equal(normalizza('CITTÀ'), 'citta');
   const r = cerca(note, 'citta');
@@ -35,11 +37,18 @@ test('la ricerca ignora maiuscole e accenti', () => {
   assert.equal(cerca(note, '').length, 2);
 });
 
+test('la ricerca trova anche il titolo', () => {
+  const note = [{ id: 1, titolo: "Stato d'animo", testo: 'barre' }];
+  const r = cerca(note, 'animo');
+  assert.equal(r.length, 1);
+  assert.equal(r[0].riga, null);
+});
+
 test('"-ore" trova le parole che finiscono così', () => {
   const note = [
-    { id: 1, testo: 'Ho il cuore spento\nfuori fa rumore' },
-    { id: 2, testo: 'ore e ore' },
-    { id: 3, testo: 'amori finiti' },
+    { id: 1, titolo: '', testo: 'Ho il cuore spento\nfuori fa rumore' },
+    { id: 2, titolo: '', testo: 'ore e ore' },
+    { id: 3, titolo: '', testo: 'amori finiti' },
   ];
   const r = cerca(note, '-ore');
   assert.deepEqual(r.map((x) => x.nota.id), [1]);
@@ -47,8 +56,8 @@ test('"-ore" trova le parole che finiscono così', () => {
 });
 
 test('il nome file viene dal titolo, senza caratteri vietati', () => {
-  assert.equal(nomeFile('Armonia | Stato d\'animo\nbarre'), "Armonia Stato d'animo.txt");
-  assert.equal(nomeFile(''), 'Nuova nota.txt');
+  assert.equal(nomeFile("Armonia | Stato d'animo"), "Armonia Stato d'animo.txt");
+  assert.equal(nomeFile(''), 'Senza titolo.txt');
 });
 
 test('data breve', () => {

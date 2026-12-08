@@ -18,7 +18,9 @@ ogni mese (contest rap, live). L'app deve sembrare uscita dallo studio, non da u
 - **Caratteri**:
   - titoli: **Anton** (`--titoli`), maiuscolo, condensato, grande — come "CONTEST RAP", "LISTINO PREZZI";
   - etichette: **IBM Plex Mono** (`--mono`) piccolo, maiuscolo, spaziato (classe `.etichetta`);
-  - testo e scrittura: **IBM Plex Sans** (`--testo`), mai sotto 16px nei campi di testo.
+  - testo e scrittura: il **carattere di sistema dell'iPhone** (`--testo`, San Francisco come in Note), mai sotto
+    16px nei campi di testo. IBM Plex Sans è stato bocciato da Kraken ("fa schifo").
+- Tasto per creare: **+ piccolo e rotondo** in basso a destra, come in Note. Niente barre-tasto enormi.
 - **Angoli vivi**, righe sottili come separatori, molto nero. Niente ombre morbide.
 - **Il colore non è del marchio.** Ogni evento ha il colore della sua serata (rosa per il contest #05,
   verde per il #04, rosso per il 30/10). Il colore entra nell'app solo attraverso i contenuti

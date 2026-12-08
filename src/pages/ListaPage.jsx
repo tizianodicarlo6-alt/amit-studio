@@ -118,8 +118,8 @@ export default function ListaPage({ finiti = false }) {
           risultati.map(({ nota, riga }) => (
             <li key={nota.id}>
               <Link to={`/nota/${nota.id}`} className="voce">
-                <div className="voce-titolo">{titolo(nota.testo)}</div>
-                {riga && riga !== titolo(nota.testo) ? (
+                <div className="voce-titolo">{titolo(nota)}</div>
+                {riga ? (
                   <div className="voce-anteprima">{riga}</div>
                 ) : (
                   anteprima(nota.testo) && <div className="voce-anteprima">{anteprima(nota.testo)}</div>
@@ -141,8 +141,8 @@ export default function ListaPage({ finiti = false }) {
       )}
 
       {!finiti && (
-        <button className="tasto-nuova" onClick={crea}>
-          Nuovo testo
+        <button className="tasto-nuova" onClick={crea} aria-label="Nuovo testo">
+          <Icona nome="nuova" size={28} />
         </button>
       )}
 

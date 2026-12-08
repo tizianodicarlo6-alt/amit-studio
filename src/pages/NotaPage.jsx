@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { db, salvaTesto, segnaFinita, eliminaNota } from '../db/db.js';
+import { db, salvaNota, segnaFinita, eliminaNota } from '../db/db.js';
 import { conteggi, nomeFile } from '../lib/testo.js';
 import { salvaFile } from '../lib/file.js';
 import Foglio from '../components/Foglio.jsx';
@@ -16,13 +16,15 @@ export default function NotaPage() {
 
   const [nota, setNota] = useState(undefined); // undefined = carico, null = non esiste
   const [testo, setTesto] = useState('');
+  const [tit, setTit] = useState('');
   const [menu, setMenu] = useState(false);
   const [conferma, setConferma] = useState(false);
   const [avviso, setAvviso] = useState('');
 
   const area = useRef(null);
+  const campoTitolo = useRef(null);
   const timer = useRef(null);
-  const ultimo = useRef(''); // testo da salvare se si esce prima del timer
+  const ultimo = useRef({ titolo: '', testo: '' }); // da salvare se si esce prima del timer
 
   useEffect(() => {
     let attivo = true;
@@ -33,17 +35,18 @@ export default function NotaPage() {
         if (!attivo) return;
         setNota(n || null);
         setTesto(n ? n.testo : '');
-        ultimo.current = n ? n.testo : '';
+        setTit(n ? n.titolo || '' : '');
+        ultimo.current = { titolo: n ? n.titolo || '' : '', testo: n ? n.testo : '' };
       });
     return () => {
       attivo = false;
     };
   }, [id]);
 
-  // Cursore pronto quando si crea una nota nuova.
+  // Cursore pronto sul titolo quando si crea una nota nuova.
   useEffect(() => {
-    if (nota && location.state?.nuova && area.current) {
-      area.current.focus();
+    if (nota && location.state?.nuova && campoTitolo.current) {
+      campoTitolo.current.focus();
     }
   }, [nota, location.state]);
 
@@ -53,14 +56,14 @@ export default function NotaPage() {
       if (document.visibilityState === 'hidden' && timer.current) {
         clearTimeout(timer.current);
         timer.current = null;
-        salvaTesto(id, ultimo.current);
+        salvaNota(id, ultimo.current);
       }
     };
     const salvaUscendo = () => {
       if (timer.current) {
         clearTimeout(timer.current);
         timer.current = null;
-        salvaTesto(id, ultimo.current);
+        salvaNota(id, ultimo.current);
       }
     };
     document.addEventListener('visibilitychange', salvaSeNascosta);
@@ -77,27 +80,44 @@ export default function NotaPage() {
       if (timer.current) {
         clearTimeout(timer.current);
         timer.current = null;
-        salvaTesto(id, ultimo.current);
+        salvaNota(id, ultimo.current);
       }
     };
   }, [id]);
 
-  function scrivi(e) {
-    const valore = e.target.value;
-    setTesto(valore);
-    ultimo.current = valore;
+  function programmaSalvataggio(cambio) {
+    ultimo.current = { ...ultimo.current, ...cambio };
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       timer.current = null;
-      salvaTesto(id, valore);
+      salvaNota(id, ultimo.current);
     }, ATTESA_SALVATAGGIO);
+  }
+
+  function scrivi(e) {
+    setTesto(e.target.value);
+    programmaSalvataggio({ testo: e.target.value });
+  }
+
+  function scriviTitolo(e) {
+    const valore = e.target.value.replace(/\n/g, ' ');
+    setTit(valore);
+    programmaSalvataggio({ titolo: valore });
+  }
+
+  // Invio nel titolo porta alle barre.
+  function invioTitolo(e) {
+    if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+      e.preventDefault();
+      area.current?.focus();
+    }
   }
 
   async function salvaOra() {
     if (timer.current) {
       clearTimeout(timer.current);
       timer.current = null;
-      await salvaTesto(id, ultimo.current);
+      await salvaNota(id, ultimo.current);
     }
   }
 
@@ -118,7 +138,8 @@ export default function NotaPage() {
     setMenu(false);
     // Niente attese prima della condivisione, altrimenti Safari la blocca; il salvataggio parte in parallelo.
     salvaOra();
-    const esito = await salvaFile(nomeFile(testo), testo);
+    const contenuto = tit.trim() ? `${tit.trim()}\n\n${testo}` : testo;
+    const esito = await salvaFile(nomeFile(tit), contenuto);
     if (esito === 'scaricato') mostra('File scaricato.');
   }
 
@@ -163,13 +184,27 @@ export default function NotaPage() {
 
       {!!nota.finita && <div className="etichetta-finito etichetta">Testo finito</div>}
 
+      <input
+        ref={campoTitolo}
+        className="campo-titolo"
+        value={tit}
+        onChange={scriviTitolo}
+        onKeyDown={invioTitolo}
+        onBlur={salvaOra}
+        placeholder="Titolo"
+        enterKeyHint="next"
+        autoCapitalize="sentences"
+        autoComplete="off"
+        spellCheck={false}
+      />
+
       <textarea
         ref={area}
         className="editor"
         value={testo}
         onChange={scrivi}
         onBlur={salvaOra}
-        placeholder={'Titolo\n\nScrivi la prima quartina.\nLascia una riga vuota per iniziare un nuovo blocco.'}
+        placeholder={'Scrivi la prima quartina.\nLascia una riga vuota per iniziare un nuovo blocco.'}
         autoCapitalize="sentences"
         spellCheck={false}
       />

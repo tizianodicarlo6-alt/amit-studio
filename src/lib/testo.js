@@ -1,25 +1,18 @@
 // Logica pura sui testi: titolo, anteprima, blocchi, ricerca, nome file.
 // Niente React e niente database qui, così si può testare con `npm test`.
 
-const TITOLO_VUOTO = 'Nuova nota';
+const TITOLO_VUOTO = 'Senza titolo';
 
-function righePiene(testo) {
-  return (testo || '')
-    .split('\n')
-    .map((r) => r.trim())
-    .filter(Boolean);
+/** Il titolo sta in un campo a parte della nota (può essere vuoto). */
+export function titolo(nota) {
+  const t = ((nota && nota.titolo) || '').trim();
+  if (!t) return TITOLO_VUOTO;
+  return t.length > 80 ? t.slice(0, 80).trimEnd() + '…' : t;
 }
 
-/** La prima riga scritta fa da titolo, come nell'app Note. */
-export function titolo(testo) {
-  const prima = righePiene(testo)[0];
-  if (!prima) return TITOLO_VUOTO;
-  return prima.length > 80 ? prima.slice(0, 80).trimEnd() + '…' : prima;
-}
-
-/** La seconda riga scritta, per l'anteprima nella lista. */
+/** La prima barra scritta, per l'anteprima nella lista. */
 export function anteprima(testo) {
-  return righePiene(testo)[1] || '';
+  return (testo || '').split('\n').map((r) => r.trim()).find(Boolean) || '';
 }
 
 /**
@@ -41,16 +34,9 @@ export function blocchi(testo) {
   return risultato;
 }
 
-/** Il testo senza la riga del titolo. */
-export function corpo(testo) {
-  const righe = (testo || '').split('\n');
-  const i = righe.findIndex((r) => r.trim());
-  return i === -1 ? '' : righe.slice(i + 1).join('\n');
-}
-
-/** Numero di blocchi e di barre scritte (il titolo non conta), per la riga in fondo all'editor. */
+/** Numero di blocchi e di barre scritte: ogni riga non vuota del testo è una barra. */
 export function conteggi(testo) {
-  const b = blocchi(corpo(testo));
+  const b = blocchi(testo);
   return { blocchi: b.length, righe: b.reduce((n, x) => n + x.length, 0) };
 }
 
@@ -83,13 +69,14 @@ export function cerca(note, ricerca) {
   for (const nota of note) {
     const riga = (nota.testo || '').split('\n').find((r) => r.trim() && trova(r));
     if (riga) risultati.push({ nota, riga: riga.trim() });
+    else if (!perFinale && trova(nota.titolo || '')) risultati.push({ nota, riga: null });
   }
   return risultati;
 }
 
 /** Nome del file per "Salva su File", preso dal titolo. */
-export function nomeFile(testo) {
-  const base = titolo(testo)
+export function nomeFile(t) {
+  const base = titolo({ titolo: t })
     .replace(/…$/, '')
     .replace(/[\\/:*?"<>|]+/g, '')
     .replace(/\s+/g, ' ')

@@ -1,17 +1,24 @@
 # Amit Studio — istruzioni per Claude
 
-App per far **scrivere** i rapper (PWA mobile-first, pensata per iPhone/Safari), di Amit Studio.
+**Un laboratorio artistico virtuale** per il rapper che non ha un posto fisico dove stare ogni giorno a esprimersi:
+nel telefono ha tutto il suo studio personale (scrivere, trovare ispirazione, registrare la voce, abbozzare beat,
+seguire i suoi pezzi). PWA mobile-first, pensata per iPhone/Safari, di Amit Studio. È **totalmente personale**:
+i dati restano sul telefono dell'artista.
 Online su https://tizianodicarlo6-alt.github.io/amit-studio/ — si pubblica da sola a ogni push su `main`
 (GitHub Actions `.github/workflows/pubblica.yml`: `npm ci` → `npm test` → build con `BASE_PATH=/<nome repo>/`).
 
-Questa è la versione rifatta da zero (dicembre 2026). La vecchia app (`tizianodicarlo6-alt/amit`) è solo una demo
-di riferimento: non va modificata.
+Rifatta da zero a dicembre 2026 partendo dalla V2 (`tizianodicarlo6-alt/amit`, cartella `Documents\amit`).
+La V2 non va modificata, ma le sue funzioni erano buone: il problema era che erano **troppe e in disordine**, non brutte.
+Le riportiamo qui una alla volta, riprogettate e ordinate; la logica che funziona (audio, mix, drum machine, test) si riusa.
+Idea per dopo (non adesso): un'app sorella dello stesso tipo per altre arti (manga, disegno).
 
 ## Con chi lavori
 - Il proprietario è **Kraken**: rapper, principiante col codice, prova tutto sull'iPhone.
   Parla con lui **in italiano semplice**, passo per passo, senza gergo.
 - Prima di cambiare qualcosa digli cosa vuoi fare. Quando hai finito: test, pubblica su main, e digli cosa provare sul telefono.
-- L'app deve restare **minimale**: la scrittura viene prima di tutto. Niente funzioni non richieste; prima di aggiungere qualcosa di grosso, chiedi.
+- **Ricca ma ordinata**: "minimale" vuol dire pulita e chiara, NON povera o banale. Kraken ha bocciato la prima
+  versione troppo spoglia ("la V2 era 10 spanne sopra"). Rubare il meglio di ogni app (Note, BandLab, ecc.),
+  non copiare e non fare cose banali. Prima di aggiungere qualcosa di grosso, chiedi.
 - Niente emoji nell'interfaccia; testi dell'interfaccia in italiano.
 
 ## Identità (richiesta di Kraken)
@@ -30,16 +37,21 @@ di riferimento: non va modificata.
 - **Tono: professionale**, da studio di registrazione. Niente slang forzato, niente frasi da marketing.
 
 ## Cosa deve fare (in ordine)
-1. **Scrivere** — fatto il passo 1: Note (la prima riga è il titolo, come l'app Note), Testi finiti
-   ("Segna come finito"), blocchi separati da una riga vuota, ricerca (anche `-ore` per le finali), Salva su File, backup/ripristino.
-2. Prossimo: sillabe per riga e rimario dentro il testo.
-3. Poi: "Analizza" (rime, assonanze, incastri, schema delle quartine, con la spiegazione delle tecniche e le parole evidenziate).
+1. **Scrivere** — fatto: Note, Testi finiti ("Segna come finito"), blocchi separati da una riga vuota,
+   ricerca (anche `-ore` per le finali), Salva su File, backup/ripristino. Tappa 1 della ripresa: titolo in un campo
+   separato (le barre sono tutte le righe del testo), carattere di sistema dell'iPhone per i testi, tasto + piccolo e rotondo.
+2. **Progetti e tracce** (dalla V2): ogni pezzo è un progetto con testo, beat e provini; profilo dell'artista.
+3. **Ispirazione** (dalla V2): Catena, Parliamone, Nanana (melodie canticchiate), Butta.
+4. **Studio vocale** (dalla V2): registrare sul beat con doppie, armonie, mix, testo che scorre. Il provino si salva
+   come file sul telefono, NON si manda allo studio.
+5. **Beat e bozze** (dalla V2): drum machine, bozza da mandare ai producer di Ombre Sonore.
+6. Sillabe per riga e rimario dentro il testo.
+7. "Analizza" (rime, assonanze, incastri, schema delle quartine, con la spiegazione delle tecniche e le parole evidenziate).
    Solo regole sull'italiano, niente AI, funziona offline. Dire chiaramente cosa non si può riconoscere (punchline, metafore).
    La logica rime della demo (`amit/src/lib/italiano.js`) è una base, ma sbaglia l'accento delle sdrucciole e dei dittonghi finali.
-4. **Bacheca** (idea di Kraken, da progettare): lo studio pubblica le uscite degli artisti che hanno registrato
+8. **Bacheca** (idea di Kraken, da progettare): lo studio pubblica le uscite degli artisti che hanno registrato
    da Amit e i propri eventi (contest, live), ognuno con il suo colore. Serve un modo semplice per i soci di pubblicare.
-5. Dopo, solo se la scrittura funziona: provino vocale (si salva come file sul telefono, NON si manda allo studio),
-   tasto per prenotare una sessione in studio, bozze di beat da mandare ai producer di Ombre Sonore.
+9. Tasto per prenotare una sessione in studio.
 
 ## Metodo di lavoro (per ogni funzione nuova)
 1. **Ricerca**: agente `esploratore-app` (come fanno le altre app, idee da adattare); se si inizia una fase nuova,
