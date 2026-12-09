@@ -71,3 +71,81 @@ export function numeroTake(take = []) {
   const ordinate = [...take].sort((a, b) => a.creata - b.creata);
   return new Map(ordinate.map((t, i) => [t.id, String(i + 1).padStart(2, '0')]));
 }
+
+// ---- Testo → sezioni per lo Studio (struttura del beat) ----
+const TIPO_SEZIONE = [
+  ['ritornello', /^(ritornello|rit|hook|chorus|pre-?ritornello|prerit)$/],
+  ['intro', /^intro$/],
+  ['outro', /^outro$/],
+  ['bridge', /^(bridge|ponte|special)$/],
+  ['strofa', /^(strofa|verse|verso)$/],
+];
+function tipoEtichetta(riga) {
+  const t = (riga || '')
+    .trim()
+    .toLowerCase()
+    .replace(/^\[(.*)\]$/, '$1')
+    .replace(/:$/, '')
+    .replace(/\s+\d{1,2}$/, '')
+    .trim();
+  if (!t || t.length > 20) return null;
+  for (const [tipo, re] of TIPO_SEZIONE) if (re.test(t)) return tipo;
+  return null;
+}
+
+/**
+ * Ogni blocco (righe separate da una riga vuota) è una sezione. La prima riga può essere l'etichetta
+ * ("Ritornello", "[Hook]", "Strofa 2"); senza etichetta è una strofa.
+ * L'id è tipo + numero ("strofa-2"): così le partenze segnate restano attaccate alla sezione giusta.
+ */
+export function sezioniDaTesto(testo) {
+  const out = [];
+  const conta = {};
+  for (const blocco of String(testo || '').split(/\n\s*\n/)) {
+    const righe = blocco.split('\n').map((r) => r.trimEnd()).filter((r) => r.trim());
+    if (!righe.length) continue;
+    const tipoTesta = tipoEtichetta(righe[0]);
+    const corpo = tipoTesta ? righe.slice(1) : righe;
+    if (!corpo.length) continue;
+    const type = tipoTesta || 'strofa';
+    conta[type] = (conta[type] || 0) + 1;
+    out.push({ id: `${type}-${conta[type]}`, type, text: corpo.join('\n') });
+  }
+  return out;
+}
+
+// ---- Take: nomi del database (italiano) ↔ nomi del motore della V2 ----
+export function daTake(t) {
+  return { ...t, role: t.ruolo || 'main', duration: t.durata, included: t.inclusa !== 0, mode: t.modo || 'headphones', createdAt: t.creata };
+}
+const VERSO = { role: 'ruolo', duration: 'durata', mode: 'modo', createdAt: 'creata' };
+export function versoTake(cambi) {
+  const out = {};
+  for (const [k, v] of Object.entries(cambi)) {
+    if (k === 'included') out.inclusa = v ? 1 : 0;
+    else out[VERSO[k] || k] = v;
+  }
+  return out;
+}
+
+// ---- Tracce dello Studio: quante ne vuoi, coi nomi che vuoi ----
+const NOMI_VECCHI = { main: 'Voce', double: 'Doppia', adlib: 'Adlib' };
+
+/** Le tracce del pezzo. Se non sono mai state create, si ricavano dalle take (pezzi registrati prima). */
+export function canaliDi(studio = {}, takes = []) {
+  const lista = Array.isArray(studio.canali) && studio.canali.length ? [...studio.canali] : [];
+  if (!lista.length) {
+    for (const r of ['main', 'double', 'adlib']) if (takes.some((t) => (t.role || 'main') === r)) lista.push({ id: r, nome: NOMI_VECCHI[r] });
+    if (!lista.length) lista.push({ id: 'main', nome: 'Traccia 1' });
+  }
+  // nessuna take resta orfana: se la sua traccia manca, ricompare
+  for (const t of takes) {
+    const r = t.role || 'main';
+    if (!lista.some((c) => c.id === r)) lista.push({ id: r, nome: NOMI_VECCHI[r] || 'Traccia' });
+  }
+  return lista;
+}
+
+export function nuovoCanale(canali, adesso = Date.now()) {
+  return { id: `c${adesso}`, nome: `Traccia ${canali.length + 1}` };
+}

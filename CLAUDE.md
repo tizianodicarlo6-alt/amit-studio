@@ -72,15 +72,18 @@ Livello di ragionamento: medio per le cose normali, alto per la logica difficile
 
 ## Com'è fatta
 - React 19 + Vite + vite-plugin-pwa, HashRouter (`src/main.jsx`), stile in `src/styles.css`.
-- Dati **sul telefono**: Dexie/IndexedDB (`src/db/db.js`, v4: `pezzi`, `idee`, `audio`, `beat`, `meta`, `take` (registrazioni dello Studio); la vecchia `note` resta solo per la migrazione).
+- Dati **sul telefono**: Dexie/IndexedDB (`src/db/db.js`, v5: `pezzi`, `idee`, `audio`, `beat`, `meta`, `take` (registrazioni dello Studio), `progetti` (EP/album: `tracce` = id dei pezzi in ordine); la vecchia `note` resta solo per la migrazione).
   Se cambi lo schema: nuova `db.version(n)`, mai modificare le vecchie. Aggiorna anche `src/lib/backup.js`.
 - Logica pura e testata in `src/lib/` (`testo.js`, `backup.js`, `italiano.js` rime e sillabe, `rimario.js`, `audio.js`, `spunti.js`).
 - Interfaccia (scelta da Kraken col sondaggio del 9/12/2026): **tre stanze in fila** Beat · Testi · Studio
   (`src/components/Stanze.jsx`, si scorre col dito o coi nomi in basso; si apre su Testi, come Note).
   Pagine in `src/pages/` (`TestiPage`, `BeatPage`, `StudioPage`, `PezzoPage` foglio di scrittura, `TuPage` profilo e backup dal logo).
   Titoli in Bebas Neue, testi col carattere dell'iPhone, niente scatole (linee sottili, angoli morbidi), tanto movimento.
-  Studio: motore della V2 in `src/studio/` (engine, fx, voices), REC sul beat del pezzo, testo che scorre
-  (una barra per battuta dall'attacco), Voce/Doppia/Adlib, mix e provino WAV salvato su File.
+  Testi ha tre sezioni: In lavorazione, Finiti, Progetti (`ProgettoPage`, tracklist). Titoli delle stanze piccoli, logo AMS soffuso dietro Testi.
+  Studio = lo studio della V2 riportato (Kraken: "come Logic"): `src/studio/` (engine, fx, voices, MixEditor tracce con M/S/R,
+  EffectsSheet plug-in, StructureSheet, StudioSettings ritardo/cuffie, MixSheet provino, StudioNotes, Teleprompter), stili in
+  `src/studio/studio.css` ristretti a `.pannello-studio`/`.sheet-backdrop`. Ponte dati `src/studio/dati.js` (take in italiano ↔ nomi V2
+  con `daTake`/`versoTake`); testo → sezioni con `sezioniDaTesto`. Le take tagliate condividono il file audio. Il provino sta in `pezzo.provino`.
   Rime colorate solo con "Analizza", sillabe solo se chieste; striscia attrezzi sopra la tastiera (`useSopraTastiera`). Foglio dal basso in `src/components/Foglio.jsx`
   (su iPhone non usare `confirm()`/`alert()`).
 - Le note vuote si cancellano quando si torna alla lista (`eliminaVuote`).

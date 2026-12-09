@@ -7,6 +7,7 @@ import TuPage from './pages/TuPage.jsx';
 import ProgettoPage from './pages/ProgettoPage.jsx';
 import '@fontsource/bebas-neue/400.css';
 import './styles.css';
+import './studio/studio.css';
 
 // Chiede al browser di non cancellare i dati per liberare spazio (su iPhone Safari può farlo dopo giorni di non uso).
 if (navigator.storage && navigator.storage.persist) {

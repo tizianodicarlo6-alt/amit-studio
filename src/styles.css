@@ -95,7 +95,7 @@ a { color: inherit; text-decoration: none; }
 /* Il logo AMS sul fondo nero, soffuso: si vede appena, non disturba la lettura */
 .filigrana {
   position: absolute; left: 50%; top: 50%; z-index: 0;
-  width: min(118vw, 620px); transform: translate(-50%, -46%);
+  width: min(62vw, 300px); transform: translate(-50%, -40%);
   opacity: 0.055; pointer-events: none; user-select: none;
   mix-blend-mode: screen; filter: grayscale(1) contrast(1.2);
 }

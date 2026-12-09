@@ -127,3 +127,20 @@ test('i progetti passano nel backup e le tracce restano solo per pezzi noti', ()
   const di = daRipristinare(b, { progetti: [{ nome: 'EP Notturno', creata: 5 }] });
   assert.equal(di.progetti.length, 0);
 });
+
+test('lo Studio completo passa nel backup: tagli, pitch, appunti, bpm e provino', () => {
+  const p = [{ ...pezzi[0], studioNotes: { intent: 'Calma', text: 'respira' }, bpm: 92, provino: { audioId: 4, durata: 60, creato: 1 } }];
+  const take = [
+    { pezzoId: 1, audioId: 3, ruolo: 'main', offset: 1, durata: 10, sr: 48000, creata: 5, trimEnd: 4, pitch: 2, gainDb: -1 },
+    { pezzoId: 1, audioId: 3, ruolo: 'main', offset: 1, durata: 10, sr: 48000, creata: 5, trimStart: 4 },
+  ];
+  const b = JSON.parse(JSON.stringify(creaBackup({ pezzi: p, take, audio })));
+  const r = daRipristinare(b, {});
+  assert.equal(r.take.length, 2); // i due pezzi di una take tagliata restano due
+  assert.equal(r.take[0].pitch, 2);
+  assert.equal(r.take[1].trimStart, 4);
+  assert.deepEqual(r.pezzi[0].studioNotes, { intent: 'Calma', text: 'respira' });
+  assert.equal(r.pezzi[0].bpm, 92);
+  assert.equal(r.pezzi[0].provino.audioId, 4);
+  assert.ok(r.audio.some((a) => a.id === 4)); // il file del provino viaggia col backup
+});

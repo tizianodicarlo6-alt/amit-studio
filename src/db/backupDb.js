@@ -75,6 +75,11 @@ export async function ripristinaBackup(testoFile) {
       const nuovoPezzo = new Map(Object.entries(r.pezzoGia).map(([v, id]) => [Number(v), id]));
       for (const p of r.pezzi) {
         const { vecchioId, ...resto } = p;
+        const provinoAudio = resto.provino ? nuovoAudio.get(resto.provino.audioId) : null;
+        if (resto.provino) {
+          if (provinoAudio != null) resto.provino = { ...resto.provino, audioId: provinoAudio };
+          else delete resto.provino;
+        }
         const id = await db.pezzi.add({ ...resto, beatId: nuovoBeat.get(p.beatId) ?? null });
         if (vecchioId != null) nuovoPezzo.set(vecchioId, id);
       }

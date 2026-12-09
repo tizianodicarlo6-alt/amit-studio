@@ -29,7 +29,7 @@ export function buildVoices(takes, { lat = {}, voiceGain = 1, only = null } = {}
   return placed.map(({ t, pos }) => {
     const role = t.role || 'main';
     const cfg = ROLE_MIX[role] || ROLE_MIX.main;
-    const pan = cfg.pans[count[role]++ % cfg.pans.length];
+    const pan = cfg.pans[((count[role] = (count[role] || 0) + 1) - 1) % cfg.pans.length];
     const { ts, te } = trimOf(t);
     return {
       id: t.id,
@@ -49,20 +49,20 @@ export function buildVoices(takes, { lat = {}, voiceGain = 1, only = null } = {}
  * Nomi chiari per le take: "Voce 1", "Voce 2", "Doppia 1", "Adlib 1"…
  * I pezzi nati da un "taglia qui" (stessa registrazione) hanno lo stesso numero + "B", "C"…
  */
-export function takeLabels(takes) {
-  const names = { main: 'Voce', double: 'Doppia', adlib: 'Adlib' };
+export function takeLabels(takes, nomi = {}) {
+  const names = { main: 'Voce', double: 'Doppia', adlib: 'Adlib', ...nomi };
   const sorted = [...takes].sort((a, b) => a.createdAt - b.createdAt || (a.trimStart || 0) - (b.trimStart || 0));
   const num = new Map(); // audioId → numero
-  const count = { main: 0, double: 0, adlib: 0 };
+  const count = {};
   const pieces = new Map(); // audioId → quanti pezzi visti
   const out = new Map();
   for (const t of sorted) {
     const role = t.role || 'main';
     const key = `${role}:${t.audioId}`;
-    if (!num.has(key)) num.set(key, ++count[role]);
+    if (!num.has(key)) num.set(key, (count[role] = (count[role] || 0) + 1));
     const k = (pieces.get(key) || 0) + 1;
     pieces.set(key, k);
-    out.set(t.id, `${names[role]} ${num.get(key)}${k > 1 ? String.fromCharCode(64 + k) : ''}`);
+    out.set(t.id, `${names[role] || 'Traccia'} ${num.get(key)}${k > 1 ? String.fromCharCode(64 + k) : ''}`);
   }
   return out;
 }

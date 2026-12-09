@@ -146,6 +146,8 @@ export function eliminaPezzo(id) {
         p.tracce = (p.tracce || []).filter((t) => t !== id);
       });
       await db.audio.bulkDelete(take.map((t) => t.audioId));
+      const p = await db.pezzi.get(id);
+      if (p?.provino?.audioId) await db.audio.delete(p.provino.audioId);
       await db.take.bulkDelete(take.map((t) => t.id));
       await db.pezzi.delete(id);
     }),
@@ -246,8 +248,9 @@ export function aggiornaTake(id, cambi) {
 export async function eliminaTake(take) {
   return conDb(() =>
     db.transaction('rw', db.audio, db.take, async () => {
-      await db.audio.delete(take.audioId);
       await db.take.delete(take.id);
+      // una take tagliata in due condivide il file: si cancella solo quando non lo usa più nessuno
+      if (!(await db.take.filter((x) => x.audioId === take.audioId).count())) await db.audio.delete(take.audioId);
     }),
   );
 }

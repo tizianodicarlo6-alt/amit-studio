@@ -16,10 +16,13 @@ export function creaBackup({ pezzi = [], idee = [], beat = [], audio = [], meta 
     app: 'amit-studio',
     versione: VERSIONE_BACKUP,
     creato: adesso,
-    pezzi: pezzi.map(({ id, titolo, testo, finito, beatId, mix, studio, creata, modificata }) => ({
+    pezzi: pezzi.map(({ id, titolo, testo, finito, beatId, mix, studio, studioNotes, bpm, provino, creata, modificata }) => ({
       vecchioId: id,
       ...(mix ? { mix } : {}),
       ...(studio ? { studio } : {}),
+      ...(studioNotes ? { studioNotes } : {}),
+      ...(bpm ? { bpm } : {}),
+      ...(provino ? { provino } : {}),
       titolo: titolo || '',
       testo: testo || '',
       finito: !!finito,
@@ -38,7 +41,12 @@ export function creaBackup({ pezzi = [], idee = [], beat = [], audio = [], meta 
       durata: durata || 0,
       creata,
     })),
-    take: take.map(({ pezzoId, audioId, ruolo, offset, durata, sr, modo, inclusa, creata }) => ({
+    take: take.map(({ pezzoId, audioId, ruolo, offset, durata, sr, modo, inclusa, creata, trimStart, trimEnd, parte, pitch, gainDb }) => ({
+      ...(parte != null ? { parte } : {}),
+      ...(trimStart != null ? { trimStart } : {}),
+      ...(trimEnd != null ? { trimEnd } : {}),
+      ...(pitch ? { pitch } : {}),
+      ...(gainDb ? { gainDb } : {}),
       pezzoId,
       audioId,
       ruolo: ruolo || 'main',
@@ -59,7 +67,7 @@ const chiavePezzo = (p) => `${p.creata}|${p.titolo || ''}|${p.testo}`;
 const chiaveIdea = (i) => `${i.creata}|${i.tipo}|${i.testo || ''}`;
 const chiaveBeat = (b) => `${b.creata}|${b.titolo}`;
 const chiaveProgetto = (p) => `${p.creata}|${p.nome || ''}`;
-const chiaveTake = (t) => `${t.creata}|${t.durata}|${t.ruolo || 'main'}`;
+const chiaveTake = (t) => `${t.creata}|${t.durata}|${t.ruolo || 'main'}|${t.parte ?? 0}`;
 const num = (x, riserva) => Number(x) || riserva;
 
 /**
@@ -93,6 +101,9 @@ export function daRipristinare(dati, esistenti = {}) {
       vecchioId: p.vecchioId ?? null,
       ...(p.mix && typeof p.mix === 'object' ? { mix: p.mix } : {}),
       ...(p.studio && typeof p.studio === 'object' ? { studio: p.studio } : {}),
+      ...(p.studioNotes && typeof p.studioNotes === 'object' ? { studioNotes: p.studioNotes } : {}),
+      ...(Number(p.bpm) > 0 ? { bpm: Number(p.bpm) } : {}),
+      ...(p.provino && p.provino.audioId != null ? { provino: p.provino } : {}),
       titolo: typeof p.titolo === 'string' ? p.titolo : '',
       testo: p.testo,
       finito: p.finito ? 1 : 0,
@@ -141,7 +152,9 @@ export function daRipristinare(dati, esistenti = {}) {
     .filter((t) => t && t.audioId != null && pezziNoti.has(t.pezzoId))
     .filter((t) => !giaT.has(`${pezzoGia[t.pezzoId] ?? 'nuovo'}|${chiaveTake(t)}`));
 
-  const usati = new Set([...idee.map((i) => i.audioId), ...beat.map((b) => b.audioId), ...take.map((t) => t.audioId)].filter((x) => x != null));
+  const usati = new Set(
+    [...idee.map((i) => i.audioId), ...beat.map((b) => b.audioId), ...take.map((t) => t.audioId), ...pezzi.map((p) => p.provino?.audioId)].filter((x) => x != null),
+  );
   const audio = (Array.isArray(dati.audio) ? dati.audio : []).filter((a) => a && usati.has(a.id) && typeof a.base64 === 'string');
 
   // Progetti: tracce = vecchioId dei pezzi (il database li ricollega); si tolgono quelle di pezzi sconosciuti.

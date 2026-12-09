@@ -60,3 +60,65 @@ test('le take sono numerate in ordine, con due cifre', () => {
   assert.equal(n.get(9), '02');
   assert.equal(n.get(7), '03');
 });
+
+import { sezioniDaTesto, daTake, versoTake } from './studio.js';
+
+test('il testo diventa sezioni per lo Studio: un blocco = una sezione', () => {
+  const s = sezioniDaTesto('Strofa\nuno\ndue\n\nRitornello\ntre\n\nquattro\n\n[Rit]\ncinque');
+  assert.deepEqual(
+    s.map((x) => [x.id, x.type, x.text]),
+    [
+      ['strofa-1', 'strofa', 'uno\ndue'],
+      ['ritornello-1', 'ritornello', 'tre'],
+      ['strofa-2', 'strofa', 'quattro'],
+      ['ritornello-2', 'ritornello', 'cinque'],
+    ],
+  );
+  assert.deepEqual(sezioniDaTesto('Intro\n\nOutro\nfine').map((x) => x.type), ['outro']); // etichetta senza barre: niente sezione
+  assert.equal(sezioniDaTesto('Hook\nyeah')[0].type, 'ritornello');
+  assert.equal(sezioniDaTesto('Bridge\nponte')[0].type, 'bridge');
+});
+
+test('le take si traducono per il motore e tornano indietro', () => {
+  const t = { id: 4, pezzoId: 1, audioId: 9, ruolo: 'double', offset: 2, durata: 10, modo: 'speaker', inclusa: 0, creata: 7, pitch: 1 };
+  const v = daTake(t);
+  assert.equal(v.role, 'double');
+  assert.equal(v.duration, 10);
+  assert.equal(v.included, false);
+  assert.equal(v.mode, 'speaker');
+  assert.equal(v.createdAt, 7);
+  assert.equal(v.pitch, 1);
+  assert.deepEqual(versoTake({ role: 'adlib', included: true, trimEnd: 4, gainDb: -2 }), { ruolo: 'adlib', inclusa: 1, trimEnd: 4, gainDb: -2 });
+});
+
+import { canaliDi, nuovoCanale } from './studio.js';
+import { takeLabels } from '../studio/voices.js';
+
+test('le tracce dello Studio: quelle salvate, oppure ricavate dalle take vecchie, oppure una sola', () => {
+  assert.deepEqual(canaliDi({ canali: [{ id: 'c1', nome: 'Rit' }] }, []), [{ id: 'c1', nome: 'Rit' }]);
+  assert.deepEqual(canaliDi({}, []), [{ id: 'main', nome: 'Traccia 1' }]);
+  assert.deepEqual(
+    canaliDi({}, [{ role: 'adlib' }, { role: 'main' }]).map((c) => c.id),
+    ['main', 'adlib'],
+  );
+  // una take su una traccia che non è più in lista non sparisce: la traccia ricompare
+  assert.deepEqual(canaliDi({ canali: [{ id: 'c1', nome: 'A' }] }, [{ role: 'c9' }]).map((c) => c.id), ['c1', 'c9']);
+});
+
+test('una traccia nuova ha un id nuovo e il numero dopo l\'ultima', () => {
+  const n = nuovoCanale([{ id: 'main', nome: 'Traccia 1' }, { id: 'c5', nome: 'Rit' }], 99);
+  assert.equal(n.nome, 'Traccia 3');
+  assert.equal(n.id, 'c99');
+});
+
+test('i nomi delle take usano il nome della traccia', () => {
+  const t = [
+    { id: 1, audioId: 1, role: 'c1', createdAt: 1 },
+    { id: 2, audioId: 1, role: 'c1', createdAt: 1, trimStart: 2 },
+    { id: 3, audioId: 2, role: 'c1', createdAt: 2 },
+  ];
+  const n = takeLabels(t, { c1: 'Rit' });
+  assert.equal(n.get(1), 'Rit 1');
+  assert.equal(n.get(2), 'Rit 1B');
+  assert.equal(n.get(3), 'Rit 2');
+});
