@@ -66,6 +66,19 @@ db.version(4).stores({
   take: '++id, pezzoId, creata',
 });
 
+// Versione 5: i progetti (EP, album, mixtape).
+// - progetti: { nome, tracce: [id dei pezzi in ordine], creata, modificata }
+db.version(5).stores({
+  note: '++id, finita, modificata',
+  pezzi: '++id, finito, modificata',
+  idee: '++id, creata',
+  audio: '++id',
+  beat: '++id, creata',
+  meta: 'chiave',
+  take: '++id, pezzoId, creata',
+  progetti: '++id, modificata',
+});
+
 // ---------- Ricollegamento automatico (dalla V2) ----------
 // Safari su iPhone a volte "stacca" il database (quando chiede il microfono o quando l'app torna dal
 // background). In quel caso lo riapriamo e riproviamo una volta.
@@ -127,8 +140,11 @@ export function aggiornaPezzo(id, cambi) {
 /** Elimina il pezzo e le sue registrazioni dello Studio. */
 export function eliminaPezzo(id) {
   return conDb(() =>
-    db.transaction('rw', db.pezzi, db.take, db.audio, async () => {
+    db.transaction('rw', [db.pezzi, db.take, db.audio, db.progetti], async () => {
       const take = await db.take.where('pezzoId').equals(id).toArray();
+      await db.progetti.toCollection().modify((p) => {
+        p.tracce = (p.tracce || []).filter((t) => t !== id);
+      });
       await db.audio.bulkDelete(take.map((t) => t.audioId));
       await db.take.bulkDelete(take.map((t) => t.id));
       await db.pezzi.delete(id);
@@ -136,10 +152,23 @@ export function eliminaPezzo(id) {
   );
 }
 
+// ---------- Progetti ----------
+export async function nuovoProgetto(nome) {
+  const adesso = Date.now();
+  return conDb(() => db.progetti.add({ nome: nome || '', tracce: [], creata: adesso, modificata: adesso }));
+}
+export function aggiornaProgetto(id, cambi) {
+  return conDb(() => db.progetti.update(id, { ...cambi, modificata: Date.now() }));
+}
+export function eliminaProgetto(id) {
+  return conDb(() => db.progetti.delete(id)); // i pezzi restano nei Testi
+}
+
 /** Toglie i pezzi rimasti vuoti (si tocca "+" e si torna indietro senza scrivere). */
 export function eliminaPezziVuoti() {
   return conDb(async () => {
     const conTake = new Set(await db.take.orderBy('pezzoId').uniqueKeys());
+    for (const p of await db.progetti.toArray()) for (const t of p.tracce || []) conTake.add(t);
     return db.pezzi.filter((n) => !(n.testo || '').trim() && !(n.titolo || '').trim() && !n.beatId && !conTake.has(n.id)).delete();
   });
 }

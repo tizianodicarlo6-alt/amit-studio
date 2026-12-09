@@ -4,6 +4,7 @@ import { HashRouter, Routes, Route } from 'react-router-dom';
 import Stanze from './components/Stanze.jsx';
 import PezzoPage from './pages/PezzoPage.jsx';
 import TuPage from './pages/TuPage.jsx';
+import ProgettoPage from './pages/ProgettoPage.jsx';
 import '@fontsource/bebas-neue/400.css';
 import './styles.css';
 
@@ -19,6 +20,7 @@ createRoot(document.getElementById('root')).render(
       <Routes>
         <Route path="/pezzo/:id" element={<PezzoPage />} />
         <Route path="/tu" element={<TuPage />} />
+        <Route path="/progetto/:id" element={<ProgettoPage />} />
         <Route path="/*" element={<Stanze />} />
       </Routes>
     </HashRouter>

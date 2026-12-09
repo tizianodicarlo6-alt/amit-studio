@@ -279,8 +279,8 @@ export default function PezzoPage() {
   }
 
   const indietro = (
-    <button className="tasto-testo" onClick={() => navigate('/')}>
-      <Icona nome="indietro" size={20} /> Testi
+    <button className="tasto-testo" onClick={() => navigate(location.state?.da || '/')}>
+      <Icona nome="indietro" size={20} /> {location.state?.da ? 'Progetto' : 'Testi'}
     </button>
   );
 

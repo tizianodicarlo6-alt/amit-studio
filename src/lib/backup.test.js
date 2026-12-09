@@ -19,7 +19,7 @@ const audio = [
 test('il backup contiene pezzi, idee, beat e audio, senza gli id dei pezzi', () => {
   const b = creaBackup({ pezzi, idee, beat, audio }, 99);
   assert.equal(b.app, 'amit-studio');
-  assert.equal(b.versione, 4);
+  assert.equal(b.versione, 5);
   assert.equal(b.pezzi.length, 2);
   assert.equal(b.pezzi[0].id, undefined);
   assert.equal(b.pezzi[0].titolo, 'Primo');
@@ -116,4 +116,14 @@ test('mix e punto di attacco del testo passano nel backup', () => {
   const r = daRipristinare(JSON.parse(JSON.stringify(creaBackup({ pezzi: p }))), {});
   assert.deepEqual(r.pezzi[0].mix, { voce: 1.2, beat: 0.7, fx: 'trap' });
   assert.deepEqual(r.pezzi[0].studio, { attacco: 9.6 });
+});
+
+test('i progetti passano nel backup e le tracce restano solo per pezzi noti', () => {
+  const progetti = [{ id: 1, nome: 'EP Notturno', tracce: [2, 1, 99], creata: 5, modificata: 6 }];
+  const b = JSON.parse(JSON.stringify(creaBackup({ pezzi, progetti })));
+  assert.equal(b.progetti[0].nome, 'EP Notturno');
+  const r = daRipristinare(b, {});
+  assert.deepEqual(r.progetti[0].tracce, [2, 1]);
+  const di = daRipristinare(b, { progetti: [{ nome: 'EP Notturno', creata: 5 }] });
+  assert.equal(di.progetti.length, 0);
 });

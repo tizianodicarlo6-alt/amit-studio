@@ -2,7 +2,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db, nuovoPezzo, eliminaPezziVuoti, eliminaIdea, leggiAudio } from '../db/db.js';
+import { db, nuovoPezzo, nuovoProgetto, eliminaPezziVuoti, eliminaIdea, leggiAudio } from '../db/db.js';
+import { statoTraccia, riepilogo } from '../lib/progetti.js';
 import { titolo, anteprima, cerca, dataBreve, conteggi, normalizza } from '../lib/testo.js';
 import Pannello, { Marchio } from '../components/Pannello.jsx';
 import Foglio from '../components/Foglio.jsx';
@@ -19,9 +20,18 @@ function infoPezzo(p, beat) {
 
 const minuti = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
 
+function leggiVista() {
+  try {
+    return sessionStorage.getItem('amit.testi.vista') || 'lavoro';
+  } catch {
+    return 'lavoro';
+  }
+}
+
 export default function TestiPage({ attiva, mostra }) {
   const navigate = useNavigate();
-  const [finiti, setFiniti] = useState(false);
+  const [vista, setVista] = useState(() => leggiVista()); // lavoro | finiti | progetti
+  const finiti = vista === 'finiti';
   const [ricerca, setRicerca] = useState('');
   const [idea, setIdea] = useState(null);
 
@@ -32,6 +42,9 @@ export default function TestiPage({ attiva, mostra }) {
   const pezzi = useLiveQuery(() => db.pezzi.orderBy('modificata').reverse().toArray(), []);
   const idee = useLiveQuery(() => db.idee.orderBy('creata').reverse().toArray(), []);
   const beat = useLiveQuery(() => db.beat.toArray(), []);
+  const progetti = useLiveQuery(() => db.progetti.orderBy('modificata').reverse().toArray(), []);
+  const pezziConTake = useLiveQuery(async () => new Set(await db.take.orderBy('pezzoId').uniqueKeys()), []);
+  const pezzoPerId = useMemo(() => new Map((pezzi || []).map((p) => [p.id, p])), [pezzi]);
   const beatPerId = useMemo(() => new Map((beat || []).map((b) => [b.id, b])), [beat]);
 
   const risultati = useMemo(() => {
@@ -52,7 +65,21 @@ export default function TestiPage({ attiva, mostra }) {
   const nLavoro = pezzi ? pezzi.filter((p) => !p.finito).length : 0;
   const nFiniti = pezzi ? pezzi.length - nLavoro : 0;
 
+  function scegliVista(v) {
+    setVista(v);
+    try {
+      sessionStorage.setItem('amit.testi.vista', v);
+    } catch {
+      /* ignorato */
+    }
+  }
+
   async function crea() {
+    if (vista === 'progetti') {
+      const id = await nuovoProgetto('');
+      navigate(`/progetto/${id}`, { state: { nuovo: true } });
+      return;
+    }
     const id = await nuovoPezzo();
     navigate(`/pezzo/${id}`, { state: { nuovo: true } });
   }
@@ -68,9 +95,10 @@ export default function TestiPage({ attiva, mostra }) {
   return (
     <Pannello
       titolo="Testi"
+      filigrana
       sopra={<Marchio onClick={() => navigate('/tu')} />}
       fuori={
-        <button className="tasto-nuovo" onClick={crea} aria-label="Nuovo testo">
+        <button className="tasto-nuovo" onClick={crea} aria-label={vista === 'progetti' ? 'Nuovo progetto' : 'Nuovo testo'}>
           <Icona nome="nuova" size={26} spessore={2.2} />
         </button>
       }
@@ -93,17 +121,54 @@ export default function TestiPage({ attiva, mostra }) {
         )}
       </label>
 
-      <div className="interruttore" role="tablist" aria-label="Quali testi">
-        <span className="interruttore-cursore" style={{ transform: finiti ? 'translateX(100%)' : 'none' }} aria-hidden="true" />
-        <button role="tab" aria-selected={!finiti} className={!finiti ? 'on' : ''} onClick={() => setFiniti(false)}>
-          In lavorazione <span className="conta">{nLavoro}</span>
-        </button>
-        <button role="tab" aria-selected={finiti} className={finiti ? 'on' : ''} onClick={() => setFiniti(true)}>
-          Finiti <span className="conta">{nFiniti}</span>
-        </button>
+      <div className="interruttore tre" role="tablist" aria-label="Cosa vedere">
+        <span
+          className="interruttore-cursore"
+          style={{ transform: `translateX(${['lavoro', 'finiti', 'progetti'].indexOf(vista) * 100}%)` }}
+          aria-hidden="true"
+        />
+        {[
+          ['lavoro', 'In lavorazione', nLavoro],
+          ['finiti', 'Finiti', nFiniti],
+          ['progetti', 'Progetti', progetti?.length || 0],
+        ].map(([k, nome, n]) => (
+          <button key={k} role="tab" aria-selected={vista === k} className={vista === k ? 'on' : ''} onClick={() => scegliVista(k)}>
+            {nome} <span className="conta">{n}</span>
+          </button>
+        ))}
       </div>
 
-      {ideeFiltrate.length > 0 && !finiti && (
+      {vista === 'progetti' && (
+        <ul className="lista progetti">
+          {(progetti || []).map((pr) => {
+            const stati = (pr.tracce || []).map((id) => statoTraccia(pezzoPerId.get(id), pezziConTake?.has(id) ? 1 : 0));
+            const r = riepilogo(stati);
+            return (
+              <li key={pr.id}>
+                <Link to={`/progetto/${pr.id}`} className="voce voce-progetto">
+                  <div className="nome-progetto">{pr.nome || 'Senza nome'}</div>
+                  <Meta
+                    className="voce-info"
+                    parti={[`${r.tracce} ${r.tracce === 1 ? 'traccia' : 'tracce'}`, r.registrate && `${r.registrate} registrate`, r.finite && `${r.finite} finite`]}
+                  />
+                  {r.tracce > 0 && (
+                    <div className="avanzamento" aria-hidden="true">
+                      {stati.map((s, i) => (
+                        <i key={i} className={s} />
+                      ))}
+                    </div>
+                  )}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {vista === 'progetti' && progetti && progetti.length === 0 && (
+        <p className="vuoto">Un progetto è un EP, un album o un mixtape. Tocca + per crearlo e metterci dentro i tuoi pezzi.</p>
+      )}
+
+      {ideeFiltrate.length > 0 && vista === 'lavoro' && (
         <section className="idee">
           <div className="etichetta">Idee</div>
           <ul className="idee-lista">
@@ -126,7 +191,7 @@ export default function TestiPage({ attiva, mostra }) {
       )}
 
       <ul className="lista">
-        {risultati &&
+        {risultati && vista !== 'progetti' &&
           risultati.map(({ nota: p, riga }, n) => (
             <li key={p.id} style={{ '--n': Math.min(n, 12) }}>
               <Link to={`/pezzo/${p.id}`} className="voce">
@@ -140,7 +205,7 @@ export default function TestiPage({ attiva, mostra }) {
           ))}
       </ul>
 
-      {risultati && risultati.length === 0 && (
+      {risultati && vista !== 'progetti' && risultati.length === 0 && (
         <p className="vuoto">
           {ricerca ? 'Nessun risultato.' : finiti ? 'Qui finiscono i testi che chiudi.' : 'Tocca + e scrivi la prima barra.'}
         </p>

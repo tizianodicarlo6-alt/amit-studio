@@ -65,15 +65,13 @@ a { color: inherit; text-decoration: none; }
 .meta { display: inline-flex; flex-wrap: wrap; column-gap: 12px; row-gap: 2px; }
 .meta > span { white-space: nowrap; }
 
-.titolone {
-  font-family: var(--titoli);
-  font-weight: 400;
-  font-size: 64px;
-  line-height: 0.9;
-  letter-spacing: 0.01em;
-  margin: 10px 0 16px;
-  animation: entra-su 0.6s var(--molla) both;
+/* Il nome della stanza: piccolo, sulla riga del logo (Kraken: il titolo gigante era troppo). */
+.titolo-stanza {
+  font-family: var(--titoli); font-weight: 400;
+  font-size: 30px; line-height: 1; letter-spacing: 0.02em;
+  margin: 0; padding-top: 3px;
 }
+.sopra { display: flex; align-items: center; gap: 10px; }
 
 @keyframes entra-su { from { opacity: 0; transform: translateY(14px); } }
 @keyframes entra-destra { from { opacity: 0; transform: translateX(36px); } }
@@ -94,7 +92,15 @@ a { color: inherit; text-decoration: none; }
   flex: 0 0 100%; width: 100%; height: 100%;
   scroll-snap-align: start; scroll-snap-stop: always;
 }
+/* Il logo AMS sul fondo nero, soffuso: si vede appena, non disturba la lettura */
+.filigrana {
+  position: absolute; left: 50%; top: 50%; z-index: 0;
+  width: min(118vw, 620px); transform: translate(-50%, -46%);
+  opacity: 0.055; pointer-events: none; user-select: none;
+  mix-blend-mode: screen; filter: grayscale(1) contrast(1.2);
+}
 .pannello-scorre {
+  position: relative; z-index: 1;
   height: 100%; overflow-y: auto; overscroll-behavior-y: contain;
   -webkit-overflow-scrolling: touch;
 }
@@ -553,3 +559,25 @@ a { color: inherit; text-decoration: none; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 .due-tasti { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 6px 0 10px; }
+
+/* Progetti */
+.nome-progetto { font-family: var(--titoli); font-size: 30px; line-height: 1; letter-spacing: 0.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.voce-progetto .voce-info { display: block; margin-top: 4px; }
+.avanzamento { display: flex; gap: 3px; margin-top: 9px; height: 4px; }
+.avanzamento i { flex: 1; max-width: 34px; background: var(--superficie-2); }
+.avanzamento i.testo, .avanzamento i.beat { background: var(--spento); }
+.avanzamento i.registrata { background: var(--tenue); }
+.avanzamento i.finita { background: var(--panna); }
+.tracklist { margin: 14px 0 18px; }
+.riga-traccia { display: flex; align-items: center; gap: 12px; }
+.numero-traccia { font-family: var(--titoli); font-size: 26px; line-height: 1; width: 30px; color: var(--tenue); font-variant-numeric: tabular-nums; }
+.traccia-apri { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; padding: 12px 0; text-align: left; }
+.traccia-apri:active { opacity: 0.55; }
+.traccia-apri .voce-titolo { max-width: 100%; }
+.voce-titolo.tenue { color: var(--spento); }
+.stato-traccia { font-size: 14px; color: var(--spento); margin-top: 2px; }
+.stato-traccia.registrata { color: var(--tenue); }
+.stato-traccia.finita { color: var(--panna); }
+.vuoto.vicino { margin-top: 24px; }
+.foglio-scorre { max-height: 50vh; overflow-y: auto; }
+.titolone { font-family: var(--titoli); font-weight: 400; font-size: 44px; line-height: 0.95; letter-spacing: 0.01em; margin: 10px 0 14px; }

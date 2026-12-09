@@ -1,13 +1,13 @@
 // Formato del backup: un file JSON con tutto il laboratorio.
 // Logica pura, testata: la lettura/scrittura sul database sta in src/db/backupDb.js.
-// Versione 4: pezzi, idee, beat, take dello Studio, nome e diario, e i file audio (in base64).
+// Versione 5: pezzi, idee, beat, take dello Studio, progetti (EP/album), nome e diario, e i file audio (in base64).
 // Si leggono anche i backup vecchi (versione 1 e 2: solo "note", che diventano pezzi).
 
-export const VERSIONE_BACKUP = 4;
+export const VERSIONE_BACKUP = 5;
 const ERRORE = 'Questo file non è un backup di Amit Studio.';
 
 /** audio: [{ id, mime, base64 }] già convertiti. */
-export function creaBackup({ pezzi = [], idee = [], beat = [], audio = [], meta = [], take = [] }, adesso = Date.now()) {
+export function creaBackup({ pezzi = [], idee = [], beat = [], audio = [], meta = [], take = [], progetti = [] }, adesso = Date.now()) {
   const m = new Map(meta.map((x) => [x.chiave, x.valore]));
   const metaFile = {};
   if (typeof m.get('nome') === 'string' && m.get('nome')) metaFile.nome = m.get('nome');
@@ -49,6 +49,7 @@ export function creaBackup({ pezzi = [], idee = [], beat = [], audio = [], meta 
       inclusa: inclusa === 0 ? 0 : 1,
       creata,
     })),
+    progetti: progetti.map(({ nome, tracce, creata, modificata }) => ({ nome: nome || '', tracce: Array.isArray(tracce) ? tracce : [], creata, modificata })),
     audio: audio.map(({ id, mime, base64 }) => ({ id, mime, base64 })),
     meta: metaFile,
   };
@@ -57,6 +58,7 @@ export function creaBackup({ pezzi = [], idee = [], beat = [], audio = [], meta 
 const chiavePezzo = (p) => `${p.creata}|${p.titolo || ''}|${p.testo}`;
 const chiaveIdea = (i) => `${i.creata}|${i.tipo}|${i.testo || ''}`;
 const chiaveBeat = (b) => `${b.creata}|${b.titolo}`;
+const chiaveProgetto = (p) => `${p.creata}|${p.nome || ''}`;
 const chiaveTake = (t) => `${t.creata}|${t.durata}|${t.ruolo || 'main'}`;
 const num = (x, riserva) => Number(x) || riserva;
 
@@ -142,5 +144,17 @@ export function daRipristinare(dati, esistenti = {}) {
   const usati = new Set([...idee.map((i) => i.audioId), ...beat.map((b) => b.audioId), ...take.map((t) => t.audioId)].filter((x) => x != null));
   const audio = (Array.isArray(dati.audio) ? dati.audio : []).filter((a) => a && usati.has(a.id) && typeof a.base64 === 'string');
 
-  return { pezzi, idee, beat, take, audio, beatGia, pezzoGia, meta };
+  // Progetti: tracce = vecchioId dei pezzi (il database li ricollega); si tolgono quelle di pezzi sconosciuti.
+  const giaPr = new Set((esistenti.progetti || []).map(chiaveProgetto));
+  const progetti = (Array.isArray(dati.progetti) ? dati.progetti : [])
+    .filter((p) => p && typeof p.nome === 'string')
+    .map((p) => ({
+      nome: p.nome,
+      tracce: (Array.isArray(p.tracce) ? p.tracce : []).filter((id) => pezziNoti.has(id)),
+      creata: num(p.creata, adesso),
+      modificata: num(p.modificata, num(p.creata, adesso)),
+    }))
+    .filter((p) => !giaPr.has(chiaveProgetto(p)));
+
+  return { pezzi, idee, beat, take, progetti, audio, beatGia, pezzoGia, meta };
 }
