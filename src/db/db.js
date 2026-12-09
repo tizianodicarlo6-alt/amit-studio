@@ -21,25 +21,179 @@ db.version(2)
       }),
   );
 
-export async function nuovaNota() {
+// Versione 3: il laboratorio.
+// - pezzi: { titolo, testo, finito 0/1, beatId, creata, modificata }
+// - idee: { tipo 'testo'|'vocale', testo, audioId, durata, creata }
+// - audio: { blob, mime } (vocali e file dei beat)
+// - beat: { titolo, produttore, audioId, bpm, tonalita, durata, creata }
+// - meta: { chiave, valore } (es. giorni in cui hai scritto)
+// Le note della versione 2 diventano pezzi (la tabella note resta, per sicurezza, ma non si usa più).
+db.version(3)
+  .stores({
+    note: '++id, finita, modificata',
+    pezzi: '++id, finito, modificata',
+    idee: '++id, creata',
+    audio: '++id',
+    beat: '++id, creata',
+    meta: 'chiave',
+  })
+  .upgrade(async (tx) => {
+    const vecchie = await tx.table('note').toArray();
+    if (!vecchie.length) return;
+    await tx.table('pezzi').bulkAdd(
+      vecchie.map((n) => ({
+        titolo: n.titolo || '',
+        testo: n.testo || '',
+        finito: n.finita ? 1 : 0,
+        beatId: null,
+        creata: n.creata || Date.now(),
+        modificata: n.modificata || n.creata || Date.now(),
+      })),
+    );
+  });
+
+// ---------- Ricollegamento automatico (dalla V2) ----------
+// Safari su iPhone a volte "stacca" il database (quando chiede il microfono o quando l'app torna dal
+// background). In quel caso lo riapriamo e riproviamo una volta.
+const RECUPERABILI = /UnknownError|InvalidStateError|DatabaseClosedError|TransactionInactiveError|AbortError/;
+export const recuperabile = (e) =>
+  RECUPERABILI.test(e?.name || '') || /cursor|connection|server lost|closed/i.test(e?.message || '');
+
+let riapertura = null;
+function riapri() {
+  if (!riapertura) {
+    riapertura = (async () => {
+      try {
+        db.close({ disableAutoOpen: false });
+      } catch {
+        /* ignorato */
+      }
+      await db.open();
+    })().finally(() => {
+      riapertura = null;
+    });
+  }
+  return riapertura;
+}
+
+export async function conDb(fn) {
+  try {
+    return await fn();
+  } catch (e) {
+    if (!recuperabile(e)) throw e;
+    await riapri();
+    return fn();
+  }
+}
+
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') conDb(() => db.meta.get('ping')).catch(() => {});
+  });
+}
+
+// ---------- Pezzi ----------
+export async function nuovoPezzo(dati = {}) {
   const adesso = Date.now();
-  return db.note.add({ titolo: '', testo: '', finita: 0, creata: adesso, modificata: adesso });
+  return conDb(() =>
+    db.pezzi.add({ titolo: '', testo: '', finito: 0, beatId: null, creata: adesso, modificata: adesso, ...dati }),
+  );
 }
 
-/** Salva titolo e testo insieme. */
-export function salvaNota(id, { titolo, testo }) {
-  return db.note.update(id, { titolo, testo, modificata: Date.now() });
+/** Salva titolo e testo insieme, e segna oggi come giorno in cui hai scritto. */
+export function salvaPezzo(id, { titolo, testo }) {
+  segnaGiornoScritto();
+  return conDb(() => db.pezzi.update(id, { titolo, testo, modificata: Date.now() }));
 }
 
-export function segnaFinita(id, finita) {
-  return db.note.update(id, { finita: finita ? 1 : 0, modificata: Date.now() });
+export function aggiornaPezzo(id, cambi) {
+  return conDb(() => db.pezzi.update(id, { ...cambi, modificata: Date.now() }));
 }
 
-export function eliminaNota(id) {
-  return db.note.delete(id);
+export function eliminaPezzo(id) {
+  return conDb(() => db.pezzi.delete(id));
 }
 
-/** Toglie le note rimaste vuote (si tocca "+" e si torna indietro senza scrivere). */
-export function eliminaVuote() {
-  return db.note.filter((n) => !(n.testo || '').trim() && !(n.titolo || '').trim()).delete();
+/** Toglie i pezzi rimasti vuoti (si tocca "+" e si torna indietro senza scrivere). */
+export function eliminaPezziVuoti() {
+  return conDb(() =>
+    db.pezzi.filter((n) => !(n.testo || '').trim() && !(n.titolo || '').trim() && !n.beatId).delete(),
+  );
+}
+
+// ---------- Idee ----------
+export async function nuovaIdeaTesto(testo) {
+  return conDb(() => db.idee.add({ tipo: 'testo', testo, audioId: null, durata: 0, creata: Date.now() }));
+}
+
+export async function nuovaIdeaVocale({ blob, mime, durata }) {
+  return conDb(() =>
+    db.transaction('rw', db.audio, db.idee, async () => {
+      const audioId = await db.audio.add({ blob, mime });
+      return db.idee.add({ tipo: 'vocale', testo: '', audioId, durata, creata: Date.now() });
+    }),
+  );
+}
+
+export function aggiornaIdea(id, cambi) {
+  return conDb(() => db.idee.update(id, cambi));
+}
+
+export async function eliminaIdea(idea) {
+  return conDb(() =>
+    db.transaction('rw', db.audio, db.idee, async () => {
+      if (idea.audioId) await db.audio.delete(idea.audioId);
+      await db.idee.delete(idea.id);
+    }),
+  );
+}
+
+// ---------- Beat ----------
+export async function nuovoBeat({ blob, mime, titolo, produttore, bpm, tonalita, durata }) {
+  return conDb(() =>
+    db.transaction('rw', db.audio, db.beat, async () => {
+      const audioId = await db.audio.add({ blob, mime });
+      return db.beat.add({ titolo, produttore, audioId, bpm, tonalita, durata, creata: Date.now() });
+    }),
+  );
+}
+
+export function aggiornaBeat(id, cambi) {
+  return conDb(() => db.beat.update(id, cambi));
+}
+
+export async function eliminaBeat(beat) {
+  return conDb(() =>
+    db.transaction('rw', db.audio, db.beat, db.pezzi, async () => {
+      await db.pezzi.where('id').above(0).filter((p) => p.beatId === beat.id).modify({ beatId: null });
+      await db.audio.delete(beat.audioId);
+      await db.beat.delete(beat.id);
+    }),
+  );
+}
+
+export function leggiAudio(id) {
+  return conDb(() => db.audio.get(id));
+}
+
+// ---------- Diario: i giorni in cui hai scritto ----------
+const oggiChiave = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+let ultimoGiorno = '';
+export function segnaGiornoScritto() {
+  const g = oggiChiave();
+  if (g === ultimoGiorno) return;
+  ultimoGiorno = g;
+  conDb(async () => {
+    const r = await db.meta.get('giorni');
+    const giorni = new Set(r?.valore || []);
+    if (!giorni.has(g)) {
+      giorni.add(g);
+      await db.meta.put({ chiave: 'giorni', valore: [...giorni] });
+    }
+  }).catch(() => {
+    ultimoGiorno = '';
+  });
 }

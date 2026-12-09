@@ -1,26 +1,25 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { HashRouter, Routes, Route } from 'react-router-dom';
-import ListaPage from './pages/ListaPage.jsx';
-import NotaPage from './pages/NotaPage.jsx';
-import '@fontsource/anton/400.css';
-import '@fontsource/ibm-plex-mono/400.css';
-import '@fontsource/ibm-plex-mono/500.css';
+import Stanze from './components/Stanze.jsx';
+import PezzoPage from './pages/PezzoPage.jsx';
+import TuPage from './pages/TuPage.jsx';
+import '@fontsource/bebas-neue/400.css';
 import './styles.css';
 
-// Chiede al browser di non cancellare i testi per liberare spazio (su iPhone Safari può farlo dopo giorni di non uso).
+// Chiede al browser di non cancellare i dati per liberare spazio (su iPhone Safari può farlo dopo giorni di non uso).
 if (navigator.storage && navigator.storage.persist) {
   navigator.storage.persist().catch(() => {});
 }
 
+// Tre stanze una accanto all'altra (Beat · Testi · Studio); dentro un testo si lavora a schermo pieno.
 createRoot(document.getElementById('root')).render(
   <StrictMode>
     <HashRouter>
       <Routes>
-        <Route path="/" element={<ListaPage />} />
-        <Route path="/finiti" element={<ListaPage finiti />} />
-        <Route path="/nota/:id" element={<NotaPage />} />
-        <Route path="*" element={<ListaPage />} />
+        <Route path="/pezzo/:id" element={<PezzoPage />} />
+        <Route path="/tu" element={<TuPage />} />
+        <Route path="/*" element={<Stanze />} />
       </Routes>
     </HashRouter>
   </StrictMode>,

@@ -12,7 +12,7 @@ export function titolo(nota) {
 
 /** La prima barra scritta, per l'anteprima nella lista. */
 export function anteprima(testo) {
-  return (testo || '').split('\n').map((r) => r.trim()).find(Boolean) || '';
+  return (testo || '').split('\n').map((r) => r.trim()).find((r) => r && !etichettaSezione(r)) || '';
 }
 
 /**
@@ -34,10 +34,43 @@ export function blocchi(testo) {
   return risultato;
 }
 
-/** Numero di blocchi e di barre scritte: ogni riga non vuota del testo è una barra. */
+const SEZIONI = {
+  strofa: 'Strofa',
+  ritornello: 'Ritornello',
+  rit: 'Ritornello',
+  hook: 'Hook',
+  intro: 'Intro',
+  outro: 'Outro',
+  bridge: 'Bridge',
+  ponte: 'Bridge',
+  special: 'Special',
+  prerit: 'Pre-ritornello',
+  'pre-ritornello': 'Pre-ritornello',
+};
+
+/**
+ * Se la riga è solo un'etichetta di sezione ("Ritornello", "Strofa 2", "[Hook]") la restituisce
+ * scritta per bene, altrimenti null. Le etichette non contano come barre.
+ */
+export function etichettaSezione(riga) {
+  const m = (riga || '')
+    .trim()
+    .replace(/^\[(.*)\]$/, '$1')
+    .replace(/:$/, '')
+    .trim()
+    .match(/^([a-zà-]+)(?:\s+(\d{1,2}))?$/i);
+  if (!m) return null;
+  const nome = SEZIONI[m[1].toLowerCase()];
+  return nome ? (m[2] ? `${nome} ${m[2]}` : nome) : null;
+}
+
+/** Numero di blocchi e di barre scritte: ogni riga non vuota è una barra, tranne le etichette di sezione. */
 export function conteggi(testo) {
   const b = blocchi(testo);
-  return { blocchi: b.length, righe: b.reduce((n, x) => n + x.length, 0) };
+  return {
+    blocchi: b.length,
+    righe: b.reduce((n, x) => n + x.filter((r) => !etichettaSezione(r)).length, 0),
+  };
 }
 
 /** Minuscolo e senza accenti: "Città" e "citta" si trovano a vicenda. */

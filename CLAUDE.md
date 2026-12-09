@@ -72,10 +72,14 @@ Livello di ragionamento: medio per le cose normali, alto per la logica difficile
 
 ## Com'è fatta
 - React 19 + Vite + vite-plugin-pwa, HashRouter (`src/main.jsx`), stile in `src/styles.css`.
-- Dati **sul telefono**: Dexie/IndexedDB (`src/db/db.js`, tabella `note`: testo, finita 0/1, creata, modificata).
+- Dati **sul telefono**: Dexie/IndexedDB (`src/db/db.js`, v3: `pezzi`, `idee`, `audio`, `beat`, `meta`; la vecchia `note` resta solo per la migrazione).
   Se cambi lo schema: nuova `db.version(n)`, mai modificare le vecchie. Aggiorna anche `src/lib/backup.js`.
-- Logica pura e testata in `src/lib/` (`testo.js`: titolo, blocchi, ricerca, nome file; `backup.js`).
-- Pagine in `src/pages/` (`ListaPage` per Note e Finiti, `NotaPage` editor). Foglio dal basso in `src/components/Foglio.jsx`
+- Logica pura e testata in `src/lib/` (`testo.js`, `backup.js`, `italiano.js` rime e sillabe, `rimario.js`, `audio.js`, `spunti.js`).
+- Interfaccia (scelta da Kraken col sondaggio del 9/12/2026): **tre stanze in fila** Beat · Testi · Studio
+  (`src/components/Stanze.jsx`, si scorre col dito o coi nomi in basso; si apre su Testi, come Note).
+  Pagine in `src/pages/` (`TestiPage`, `BeatPage`, `StudioPage`, `PezzoPage` foglio di scrittura, `TuPage` profilo e backup dal logo).
+  Titoli in Bebas Neue, testi col carattere dell'iPhone, niente scatole (linee sottili, angoli morbidi), tanto movimento.
+  Rime colorate solo con "Analizza", sillabe solo se chieste; striscia attrezzi sopra la tastiera (`useSopraTastiera`). Foglio dal basso in `src/components/Foglio.jsx`
   (su iPhone non usare `confirm()`/`alert()`).
 - Le note vuote si cancellano quando si torna alla lista (`eliminaVuote`).
 

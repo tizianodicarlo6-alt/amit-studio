@@ -13,7 +13,7 @@ export default defineConfig({
       manifest: {
         name: 'Amit Studio',
         short_name: 'Amit',
-        description: 'Scrivi i tuoi testi. By Amit Studio.',
+        description: 'Il tuo laboratorio: scrivi, registra, abbozza beat. Amit Studio.',
         lang: 'it',
         start_url: '.',
         scope: '.',
@@ -28,7 +28,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2,txt}'],
       },
     }),
   ],

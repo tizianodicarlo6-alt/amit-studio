@@ -63,7 +63,7 @@ tasto + rotondo. Il colore solo dai contenuti (rime colorate, eventi). Niente ca
 - **D. Ispirazione**: spunto del giorno, freestyle, catena, butta tutto, nanana.
 - **E. Dopo**: Analizza, diario, Bacheca, prenota una sessione.
 
-## Da decidere con Kraken
-1. **Parliamone** (chat con un'intelligenza artificiale online, nella V2 con Groq/Supabase): tenerla o no?
-   Le regole attuali dicono "niente AI, funziona offline".
-2. **Suoni della bozza**: sintetizzati (come V2, pronti subito) o campioni registrati da Amit (più identità, servono i file)?
+## Decisioni di Kraken (8/12/2026)
+- Progetto **approvato**, si parte dalla tappa A.
+- **Parliamone: no.** Tutto offline, niente AI, i testi non escono dal telefono.
+- **Suoni della bozza: sintetizzati** come nella V2; quando lo studio registra i kit Amit (trap, boom bap) si aggiungono.

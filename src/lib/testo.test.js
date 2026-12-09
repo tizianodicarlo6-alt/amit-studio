@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { titolo, anteprima, blocchi, conteggi, cerca, nomeFile, normalizza, dataBreve } from './testo.js';
+import { titolo, anteprima, blocchi, conteggi, cerca, nomeFile, normalizza, dataBreve, etichettaSezione } from './testo.js';
 
 test('il titolo sta in un campo a parte', () => {
   assert.equal(titolo({ titolo: "  Stato d'animo  ", testo: 'prima barra' }), "Stato d'animo");
@@ -12,6 +12,7 @@ test('il titolo sta in un campo a parte', () => {
 test("l'anteprima è la prima barra scritta", () => {
   assert.equal(anteprima('\n\nprima barra\nseconda'), 'prima barra');
   assert.equal(anteprima(''), '');
+  assert.equal(anteprima('Strofa\nprima barra'), 'prima barra');
 });
 
 test('le barre sono tutte le righe scritte, anche la prima', () => {
@@ -22,6 +23,17 @@ test('le barre sono tutte le righe scritte, anche la prima', () => {
   assert.deepEqual(blocchi(''), []);
   assert.deepEqual(conteggi(t), { blocchi: 3, righe: 6 });
   assert.deepEqual(conteggi(''), { blocchi: 0, righe: 0 });
+});
+
+test('le righe-etichetta (Strofa, Ritornello…) non sono barre', () => {
+  assert.equal(etichettaSezione('Ritornello'), 'Ritornello');
+  assert.equal(etichettaSezione('  strofa 2 '), 'Strofa 2');
+  assert.equal(etichettaSezione('[Hook]'), 'Hook');
+  assert.equal(etichettaSezione('Intro:'), 'Intro');
+  assert.equal(etichettaSezione('Strofa di una vita intera'), null);
+  assert.equal(etichettaSezione('ho perso il ritornello'), null);
+  const t = 'Strofa 1\nuna\ndue\n\nRitornello\ntre\nquattro';
+  assert.deepEqual(conteggi(t), { blocchi: 2, righe: 4 });
 });
 
 test('la ricerca ignora maiuscole e accenti', () => {
