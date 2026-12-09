@@ -11,8 +11,10 @@ import { salvaFile } from '../lib/file.js';
 import EditorTesto from '../components/EditorTesto.jsx';
 import LettoreBeat from '../components/LettoreBeat.jsx';
 import Rimario from '../components/Rimario.jsx';
+import SceltaBeat from '../components/SceltaBeat.jsx';
 import Foglio from '../components/Foglio.jsx';
 import Icona from '../components/Icona.jsx';
+import Meta from '../components/Meta.jsx';
 import { useAvviso } from '../components/Avviso.jsx';
 import { useSopraTastiera } from '../components/useSopraTastiera.js';
 
@@ -318,7 +320,7 @@ export default function PezzoPage() {
         </div>
       </header>
 
-      {!!pezzo.finito && <div className="etichetta etichetta-finito">Finito</div>}
+      {!!pezzo.finito && <div className="etichetta-finito">Finito</div>}
       <input
         ref={campoTitolo}
         className="campo-titolo"
@@ -333,10 +335,10 @@ export default function PezzoPage() {
         autoComplete="off"
         spellCheck={false}
       />
-      <div className="conta-barre">
-        {righe} {righe === 1 ? 'barra' : 'barre'} · {blocchi} {blocchi === 1 ? 'blocco' : 'blocchi'}
-        {beat ? ` · ${beat.titolo}` : ''}
-      </div>
+      <Meta
+        className="conta-barre"
+        parti={[`${righe} ${righe === 1 ? 'barra' : 'barre'}`, `${blocchi} ${blocchi === 1 ? 'blocco' : 'blocchi'}`, beat?.titolo]}
+      />
       <EditorTesto
         ref={area}
         testo={testo}
@@ -389,6 +391,21 @@ export default function PezzoPage() {
       </Foglio>
 
       <Foglio aperto={menu} onChiudi={() => setMenu(false)}>
+        <button
+          className="foglio-voce"
+          onClick={async () => {
+            setMenu(false);
+            await salvaOra();
+            try {
+              localStorage.setItem('amit.studio.pezzo', String(id));
+            } catch {
+              /* ignorato */
+            }
+            navigate('/studio');
+          }}
+        >
+          Registra in Studio
+        </button>
         <button className="foglio-voce" onClick={cambiaFinito}>
           {pezzo.finito ? 'Riporta in lavorazione' : 'Segna come finito'}
         </button>
@@ -411,31 +428,6 @@ export default function PezzoPage() {
           Elimina per sempre
         </button>
       </Foglio>
-    </div>
-  );
-}
-
-function SceltaBeat({ attuale, onScegli, onImporta }) {
-  const beat = useLiveQuery(() => db.beat.orderBy('creata').reverse().toArray(), []);
-  return (
-    <div className="scelta-beat">
-      <button className="foglio-voce" onClick={onImporta}>
-        Importa un beat dal telefono
-      </button>
-      {beat?.map((b) => (
-        <button key={b.id} className={`foglio-voce voce-beat${b.id === attuale ? ' scelto' : ''}`} onClick={() => onScegli(b.id)}>
-          {b.titolo}
-          <span className="voce-info">
-            {[b.produttore && `prod. ${b.produttore}`, b.bpm && `${b.bpm} bpm`, b.tonalita].filter(Boolean).join(' · ')}
-            {b.id === attuale ? ' · in uso' : ''}
-          </span>
-        </button>
-      ))}
-      {attuale && (
-        <button className="foglio-voce tenue" onClick={() => onScegli(null)}>
-          Togli il beat da questo testo
-        </button>
-      )}
     </div>
   );
 }

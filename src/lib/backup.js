@@ -1,13 +1,13 @@
 // Formato del backup: un file JSON con tutto il laboratorio.
 // Logica pura, testata: la lettura/scrittura sul database sta in src/db/backupDb.js.
-// Versione 3: pezzi, idee, beat e i file audio (in base64).
+// Versione 4: pezzi, idee, beat, take dello Studio, nome e diario, e i file audio (in base64).
 // Si leggono anche i backup vecchi (versione 1 e 2: solo "note", che diventano pezzi).
 
-export const VERSIONE_BACKUP = 3;
+export const VERSIONE_BACKUP = 4;
 const ERRORE = 'Questo file non è un backup di Amit Studio.';
 
 /** audio: [{ id, mime, base64 }] già convertiti. */
-export function creaBackup({ pezzi = [], idee = [], beat = [], audio = [], meta = [] }, adesso = Date.now()) {
+export function creaBackup({ pezzi = [], idee = [], beat = [], audio = [], meta = [], take = [] }, adesso = Date.now()) {
   const m = new Map(meta.map((x) => [x.chiave, x.valore]));
   const metaFile = {};
   if (typeof m.get('nome') === 'string' && m.get('nome')) metaFile.nome = m.get('nome');
@@ -16,7 +16,10 @@ export function creaBackup({ pezzi = [], idee = [], beat = [], audio = [], meta 
     app: 'amit-studio',
     versione: VERSIONE_BACKUP,
     creato: adesso,
-    pezzi: pezzi.map(({ titolo, testo, finito, beatId, creata, modificata }) => ({
+    pezzi: pezzi.map(({ id, titolo, testo, finito, beatId, mix, studio, creata, modificata }) => ({
+      vecchioId: id,
+      ...(mix ? { mix } : {}),
+      ...(studio ? { studio } : {}),
       titolo: titolo || '',
       testo: testo || '',
       finito: !!finito,
@@ -35,6 +38,17 @@ export function creaBackup({ pezzi = [], idee = [], beat = [], audio = [], meta 
       durata: durata || 0,
       creata,
     })),
+    take: take.map(({ pezzoId, audioId, ruolo, offset, durata, sr, modo, inclusa, creata }) => ({
+      pezzoId,
+      audioId,
+      ruolo: ruolo || 'main',
+      offset: offset || 0,
+      durata: durata || 0,
+      sr,
+      modo: modo || 'headphones',
+      inclusa: inclusa === 0 ? 0 : 1,
+      creata,
+    })),
     audio: audio.map(({ id, mime, base64 }) => ({ id, mime, base64 })),
     meta: metaFile,
   };
@@ -43,12 +57,14 @@ export function creaBackup({ pezzi = [], idee = [], beat = [], audio = [], meta 
 const chiavePezzo = (p) => `${p.creata}|${p.titolo || ''}|${p.testo}`;
 const chiaveIdea = (i) => `${i.creata}|${i.tipo}|${i.testo || ''}`;
 const chiaveBeat = (b) => `${b.creata}|${b.titolo}`;
+const chiaveTake = (t) => `${t.creata}|${t.durata}|${t.ruolo || 'main'}`;
 const num = (x, riserva) => Number(x) || riserva;
 
 /**
  * Legge un backup e restituisce solo quello che non c'è già.
  * esistenti: { pezzi, idee, beat, meta } dal database (i beat con il loro id).
- * Ritorna { pezzi, idee, beat, audio, beatGia, meta } dove idee e beat puntano ancora agli id audio del file
+ * Ritorna { pezzi, idee, beat, take, audio, beatGia, pezzoGia, meta }:
+ * pezzi e beat hanno vecchioId; take.pezzoId è il vecchioId del pezzo; beatGia/pezzoGia: vecchioId → id già nel telefono. dove idee e beat puntano ancora agli id audio del file
  * (audioId vecchi) e i pezzi al vecchioId del beat: il database li ricollega quando li inserisce.
  */
 export function daRipristinare(dati, esistenti = {}) {
@@ -67,9 +83,14 @@ export function daRipristinare(dati, esistenti = {}) {
   const giaI = new Set((esistenti.idee || []).map(chiaveIdea));
   const giaB = new Set((esistenti.beat || []).map(chiaveBeat));
 
+  const idPezzo = new Map((esistenti.pezzi || []).map((p) => [chiavePezzo(p), p.id]));
+  const pezzoGia = {};
   const pezzi = pezziFile
     .filter((p) => p && typeof p.testo === 'string')
     .map((p) => ({
+      vecchioId: p.vecchioId ?? null,
+      ...(p.mix && typeof p.mix === 'object' ? { mix: p.mix } : {}),
+      ...(p.studio && typeof p.studio === 'object' ? { studio: p.studio } : {}),
       titolo: typeof p.titolo === 'string' ? p.titolo : '',
       testo: p.testo,
       finito: p.finito ? 1 : 0,
@@ -77,7 +98,11 @@ export function daRipristinare(dati, esistenti = {}) {
       creata: num(p.creata, adesso),
       modificata: num(p.modificata, num(p.creata, adesso)),
     }))
-    .filter((p) => !giaP.has(chiavePezzo(p)));
+    .filter((p) => {
+      if (!giaP.has(chiavePezzo(p))) return true;
+      if (p.vecchioId != null) pezzoGia[p.vecchioId] = idPezzo.get(chiavePezzo(p));
+      return false;
+    });
 
   const idee = (Array.isArray(dati.idee) ? dati.idee : [])
     .filter((i) => i && (i.tipo === 'testo' || i.tipo === 'vocale'))
@@ -107,8 +132,15 @@ export function daRipristinare(dati, esistenti = {}) {
     if (uniti.length !== tel.length) meta.giorni = uniti;
   }
 
-  const usati = new Set([...idee.map((i) => i.audioId), ...beat.map((b) => b.audioId)].filter((x) => x != null));
+  // Take: si tengono quelle di pezzi che esistono (nuovi o già nel telefono) e che non ci sono già.
+  const pezziNoti = new Set([...pezzi.map((p) => p.vecchioId), ...Object.keys(pezzoGia).map(Number)]);
+  const giaT = new Set((esistenti.take || []).map((t) => `${t.pezzoId}|${chiaveTake(t)}`));
+  const take = (Array.isArray(dati.take) ? dati.take : [])
+    .filter((t) => t && t.audioId != null && pezziNoti.has(t.pezzoId))
+    .filter((t) => !giaT.has(`${pezzoGia[t.pezzoId] ?? 'nuovo'}|${chiaveTake(t)}`));
+
+  const usati = new Set([...idee.map((i) => i.audioId), ...beat.map((b) => b.audioId), ...take.map((t) => t.audioId)].filter((x) => x != null));
   const audio = (Array.isArray(dati.audio) ? dati.audio : []).filter((a) => a && usati.has(a.id) && typeof a.base64 === 'string');
 
-  return { pezzi, idee, beat, audio, beatGia, meta };
+  return { pezzi, idee, beat, take, audio, beatGia, pezzoGia, meta };
 }

@@ -2,7 +2,7 @@
 // dove non c'è, scarica il file.
 
 export async function salvaFile(nome, contenuto, tipo = 'text/plain') {
-  const blob = new Blob([contenuto], { type: `${tipo};charset=utf-8` });
+  const blob = new Blob([contenuto], { type: tipo.startsWith('text/') ? `${tipo};charset=utf-8` : tipo });
   const file = new File([blob], nome, { type: tipo });
 
   if (navigator.canShare && navigator.canShare({ files: [file] })) {

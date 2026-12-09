@@ -52,6 +52,20 @@ db.version(3)
     );
   });
 
+// Versione 4: lo Studio. Ogni take è una registrazione sul beat di un pezzo.
+// - take: { pezzoId, audioId (WAV), ruolo 'main'|'double'|'adlib', offset (secondo del beat del 1° campione),
+//           durata, sr, modo 'headphones'|'speaker', inclusa 0/1, creata }
+// - pezzi.mix (facoltativo): { voce, beat, fx } (volume voce, volume beat, effetto)
+db.version(4).stores({
+  note: '++id, finita, modificata',
+  pezzi: '++id, finito, modificata',
+  idee: '++id, creata',
+  audio: '++id',
+  beat: '++id, creata',
+  meta: 'chiave',
+  take: '++id, pezzoId, creata',
+});
+
 // ---------- Ricollegamento automatico (dalla V2) ----------
 // Safari su iPhone a volte "stacca" il database (quando chiede il microfono o quando l'app torna dal
 // background). In quel caso lo riapriamo e riproviamo una volta.
@@ -110,15 +124,24 @@ export function aggiornaPezzo(id, cambi) {
   return conDb(() => db.pezzi.update(id, { ...cambi, modificata: Date.now() }));
 }
 
+/** Elimina il pezzo e le sue registrazioni dello Studio. */
 export function eliminaPezzo(id) {
-  return conDb(() => db.pezzi.delete(id));
+  return conDb(() =>
+    db.transaction('rw', db.pezzi, db.take, db.audio, async () => {
+      const take = await db.take.where('pezzoId').equals(id).toArray();
+      await db.audio.bulkDelete(take.map((t) => t.audioId));
+      await db.take.bulkDelete(take.map((t) => t.id));
+      await db.pezzi.delete(id);
+    }),
+  );
 }
 
 /** Toglie i pezzi rimasti vuoti (si tocca "+" e si torna indietro senza scrivere). */
 export function eliminaPezziVuoti() {
-  return conDb(() =>
-    db.pezzi.filter((n) => !(n.testo || '').trim() && !(n.titolo || '').trim() && !n.beatId).delete(),
-  );
+  return conDb(async () => {
+    const conTake = new Set(await db.take.orderBy('pezzoId').uniqueKeys());
+    return db.pezzi.filter((n) => !(n.testo || '').trim() && !(n.titolo || '').trim() && !n.beatId && !conTake.has(n.id)).delete();
+  });
 }
 
 // ---------- Idee ----------
@@ -174,6 +197,30 @@ export async function eliminaBeat(beat) {
 
 export function leggiAudio(id) {
   return conDb(() => db.audio.get(id));
+}
+
+// ---------- Take dello Studio ----------
+export async function nuovaTake({ pezzoId, blob, offset, durata, sr, ruolo, modo }) {
+  return conDb(() =>
+    db.transaction('rw', db.audio, db.take, async () => {
+      const audioId = await db.audio.add({ blob, mime: 'audio/wav' });
+      const id = await db.take.add({ pezzoId, audioId, ruolo, offset, durata, sr, modo, inclusa: 1, creata: Date.now() });
+      return { id, audioId };
+    }),
+  );
+}
+
+export function aggiornaTake(id, cambi) {
+  return conDb(() => db.take.update(id, cambi));
+}
+
+export async function eliminaTake(take) {
+  return conDb(() =>
+    db.transaction('rw', db.audio, db.take, async () => {
+      await db.audio.delete(take.audioId);
+      await db.take.delete(take.id);
+    }),
+  );
 }
 
 // ---------- Diario: i giorni in cui hai scritto ----------

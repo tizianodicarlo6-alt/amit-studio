@@ -19,7 +19,7 @@ const audio = [
 test('il backup contiene pezzi, idee, beat e audio, senza gli id dei pezzi', () => {
   const b = creaBackup({ pezzi, idee, beat, audio }, 99);
   assert.equal(b.app, 'amit-studio');
-  assert.equal(b.versione, 3);
+  assert.equal(b.versione, 4);
   assert.equal(b.pezzi.length, 2);
   assert.equal(b.pezzi[0].id, undefined);
   assert.equal(b.pezzi[0].titolo, 'Primo');
@@ -79,4 +79,41 @@ test('nome d’artista e giorni del diario sono nel backup e si uniscono a quell
   const pieno = daRipristinare(b, { meta: [{ chiave: 'nome', valore: 'Altro' }, { chiave: 'giorni', valore: ['2026-12-02', '2026-12-09'] }] });
   assert.equal(pieno.meta.nome, undefined); // il nome sul telefono non si tocca
   assert.deepEqual(pieno.meta.giorni, ['2026-12-01', '2026-12-02', '2026-12-09']);
+});
+
+const take = [
+  { id: 5, pezzoId: 1, audioId: 9, ruolo: 'main', offset: 2.5, durata: 30, sr: 48000, modo: 'headphones', inclusa: 1, creata: 80 },
+  { id: 6, pezzoId: 2, audioId: 10, ruolo: 'double', offset: 3, durata: 20, sr: 48000, modo: 'speaker', inclusa: 0, creata: 90 },
+];
+const audioTake = [...audio, { id: 9, mime: 'audio/wav', base64: 'CCCC' }, { id: 10, mime: 'audio/wav', base64: 'DDDD' }];
+
+test('le registrazioni dello Studio entrano nel backup col loro pezzo', () => {
+  const b = creaBackup({ pezzi, idee, beat, audio: audioTake, take }, 99);
+  assert.equal(b.pezzi[0].vecchioId, 1);
+  assert.equal(b.take.length, 2);
+  assert.equal(b.take[0].pezzoId, 1);
+  assert.equal(b.take[0].audioId, 9);
+  assert.equal(b.take[1].inclusa, 0);
+});
+
+test('ripristinando, le take seguono il pezzo (nuovo o già nel telefono) e non si duplicano', () => {
+  const b = JSON.parse(JSON.stringify(creaBackup({ pezzi, idee, beat, audio: audioTake, take })));
+  // sul telefono c'è già il pezzo 1 (con id 77), non il 2
+  const r = daRipristinare(b, { pezzi: [{ ...pezzi[0], id: 77 }] });
+  assert.equal(r.pezzi.length, 1);
+  assert.equal(r.pezzi[0].vecchioId, 2);
+  assert.deepEqual(r.pezzoGia, { 1: 77 });
+  assert.equal(r.take.length, 2);
+  assert.ok(r.audio.some((a) => a.id === 9) && r.audio.some((a) => a.id === 10));
+  // se le take ci sono già, niente doppioni
+  const r2 = daRipristinare(b, { pezzi: [{ ...pezzi[0], id: 77 }], take: [{ ...take[0], pezzoId: 77 }] });
+  assert.equal(r2.take.length, 1);
+  assert.equal(r2.take[0].audioId, 10);
+});
+
+test('mix e punto di attacco del testo passano nel backup', () => {
+  const p = [{ ...pezzi[0], mix: { voce: 1.2, beat: 0.7, fx: 'trap' }, studio: { attacco: 9.6 } }];
+  const r = daRipristinare(JSON.parse(JSON.stringify(creaBackup({ pezzi: p }))), {});
+  assert.deepEqual(r.pezzi[0].mix, { voce: 1.2, beat: 0.7, fx: 'trap' });
+  assert.deepEqual(r.pezzi[0].studio, { attacco: 9.6 });
 });

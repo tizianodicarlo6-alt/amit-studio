@@ -53,12 +53,12 @@ export default function TuPage() {
   }
 
   // Due passi: prima preparo il file (può volerci un attimo coi beat), poi lo condividi con un tocco.
-  async function prepara() {
+  async function prepara(leggero) {
     setPreparo(true);
     try {
-      setBackup(await preparaBackup());
+      setBackup({ dati: await preparaBackup({ leggero }), leggero });
     } catch {
-      mostra('Non riesco a preparare il backup.');
+      mostra(leggero ? 'Non riesco a preparare il backup.' : 'Il backup completo è troppo pesante: prova "Solo testi".');
     } finally {
       setPreparo(false);
     }
@@ -66,7 +66,7 @@ export default function TuPage() {
 
   async function condividi() {
     const data = new Date().toISOString().slice(0, 10);
-    const esito = await salvaFile(`amit-backup-${data}.json`, backup, 'application/json');
+    const esito = await salvaFile(`amit-backup-${backup.leggero ? 'testi-' : ''}${data}.json`, backup.dati, 'application/json');
     if (esito === 'scaricato') mostra('Backup scaricato.');
     if (esito !== 'annullato') setBackup(null);
   }
@@ -118,7 +118,7 @@ export default function TuPage() {
       <section className="diario">
         <div className="sezione-testa">
           <span className="etichetta">
-            {MESI[mese]} · hai scritto {nScritti} {nScritti === 1 ? 'giorno' : 'giorni'}
+            {MESI[mese]}: hai scritto {nScritti} {nScritti === 1 ? 'giorno' : 'giorni'}
           </span>
         </div>
         <div className="calendario">
@@ -144,16 +144,21 @@ export default function TuPage() {
         </div>
         <p className="nota">
           Tutto il laboratorio sta solo su questo telefono. Usa l'app dall'icona sulla schermata Home e salva un backup
-          ogni tanto: dentro ci sono testi, idee, vocali e beat.
+          ogni tanto. Completo: testi, idee, vocali, beat e take dello Studio. Solo testi: un file piccolo, da fare spesso.
         </p>
         {backup ? (
           <button className="tasto-pieno largo" onClick={condividi}>
-            Salva il backup su File
+            Salva {backup.leggero ? 'i testi' : 'il backup'} su File
           </button>
         ) : (
-          <button className="tasto-bordo largo" onClick={prepara} disabled={preparo}>
-            {preparo ? 'Preparo il backup…' : 'Prepara il backup'}
-          </button>
+          <div className="due-tasti">
+            <button className="tasto-bordo" onClick={() => prepara(true)} disabled={preparo}>
+              Solo testi
+            </button>
+            <button className="tasto-bordo" onClick={() => prepara(false)} disabled={preparo}>
+              {preparo ? 'Preparo…' : 'Completo'}
+            </button>
+          </div>
         )}
         <button className="tasto-testo" onClick={ripristina}>
           Ripristina da un backup

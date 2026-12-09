@@ -16,6 +16,9 @@ const PERCORSI = {
   mic: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4',
   rime: 'M4 7h8M4 12h12M4 17h8M17 15l2 2 2-2M19 17V7',
   importa: 'M12 4v11M7 10l5 5 5-5M5 20h14',
+  giu: 'M6 9l6 6 6-6',
+  spunta: 'M5 12l5 5 9-10',
+  cuffie: 'M4 15v-3a8 8 0 0 1 16 0v3M4 15h3v5H5a1 1 0 0 1-1-1zM20 15h-3v5h2a1 1 0 0 0 1-1z',
 };
 
 export default function Icona({ nome, size = 22, spessore }) {

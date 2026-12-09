@@ -6,6 +6,7 @@ import { importaBeat, scegliAudio } from '../db/beatDb.js';
 import Pannello from '../components/Pannello.jsx';
 import Foglio from '../components/Foglio.jsx';
 import Icona from '../components/Icona.jsx';
+import Meta from '../components/Meta.jsx';
 
 const minuti = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
 
@@ -30,7 +31,7 @@ export default function BeatPage({ mostra }) {
   }
 
   return (
-    <Pannello titolo="Beat" sopra={<span className="etichetta">{beat?.length || 0} nella libreria</span>}>
+    <Pannello titolo="Beat">
       <div className="interruttore" role="tablist" aria-label="Beat">
         <span className="interruttore-cursore" style={{ transform: scheda === 'bozze' ? 'translateX(100%)' : 'none' }} aria-hidden="true" />
         <button role="tab" aria-selected={scheda === 'libreria'} className={scheda === 'libreria' ? 'on' : ''} onClick={() => setScheda('libreria')}>
@@ -126,11 +127,7 @@ function RigaBeat({ beat, onAltro }) {
       </button>
       <div className="riga-beat-info">
         <div className="voce-titolo">{beat.titolo}</div>
-        <div className="etichetta voce-info">
-          {[beat.produttore && `prod. ${beat.produttore}`, beat.bpm && `${beat.bpm} bpm`, beat.tonalita, beat.durata && minuti(beat.durata)]
-            .filter(Boolean)
-            .join(' · ')}
-        </div>
+        <Meta className="voce-info" parti={[beat.produttore && `prod. ${beat.produttore}`, beat.bpm && `${beat.bpm} bpm`, beat.tonalita, beat.durata && minuti(beat.durata)]} />
       </div>
       <button className="tasto-icona" aria-label="Altro" onClick={onAltro}>
         <Icona nome="altro" />

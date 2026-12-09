@@ -22,13 +22,21 @@ function base64InBlob(base64, mime) {
  * Prepara il file del backup. Va fatto PRIMA del tocco su "Condividi":
  * su iPhone la condivisione deve partire subito dopo il tocco, senza attese.
  */
-export async function preparaBackup() {
-  const [pezzi, idee, beat, righeAudio, meta] = await conDb(() =>
-    Promise.all([db.pezzi.toArray(), db.idee.toArray(), db.beat.toArray(), db.audio.toArray(), db.meta.toArray()]),
+// leggero = solo testi, idee scritte, nome e diario: un file piccolo che parte sempre, anche con tanti beat.
+export async function preparaBackup({ leggero = false } = {}) {
+  const [pezzi, idee, beat, meta, take] = await conDb(() =>
+    Promise.all([db.pezzi.toArray(), db.idee.toArray(), db.beat.toArray(), db.meta.toArray(), db.take.toArray()]),
   );
+  if (leggero) {
+    return JSON.stringify(creaBackup({ pezzi, idee: idee.filter((i) => i.tipo === 'testo'), meta }));
+  }
   const audio = [];
-  for (const a of righeAudio) audio.push({ id: a.id, mime: a.mime, base64: await blobInBase64(a.blob) });
-  return JSON.stringify(creaBackup({ pezzi, idee, beat, audio, meta }));
+  // un file audio alla volta, così la memoria del telefono non si riempie tutta insieme
+  for (const id of await conDb(() => db.audio.toCollection().primaryKeys())) {
+    const a = await conDb(() => db.audio.get(id));
+    if (a?.blob) audio.push({ id: a.id, mime: a.mime, base64: await blobInBase64(a.blob) });
+  }
+  return JSON.stringify(creaBackup({ pezzi, idee, beat, audio, meta, take }));
 }
 
 /** Ripristina un backup: aggiunge solo quello che manca. Ritorna quante cose ha aggiunto. */
@@ -44,11 +52,12 @@ export async function ripristinaBackup(testoFile) {
     idee: await db.idee.toArray(),
     beat: await db.beat.toArray(),
     meta: await db.meta.toArray(),
+    take: await db.take.toArray(),
   }));
   const r = daRipristinare(dati, esistenti);
 
   await conDb(() =>
-    db.transaction('rw', db.pezzi, db.idee, db.beat, db.audio, db.meta, async () => {
+    db.transaction('rw', db.pezzi, db.idee, db.beat, db.audio, db.meta, db.take, async () => {
       const nuovoAudio = new Map();
       for (const a of r.audio) nuovoAudio.set(a.id, await db.audio.add({ blob: base64InBlob(a.base64, a.mime), mime: a.mime }));
       const nuovoBeat = new Map(Object.entries(r.beatGia).map(([v, id]) => [Number(v), id]));
@@ -62,10 +71,21 @@ export async function ripristinaBackup(testoFile) {
         if (i.tipo === 'vocale' && !nuovoAudio.has(i.audioId)) continue;
         await db.idee.add({ ...i, audioId: i.audioId != null ? nuovoAudio.get(i.audioId) : null });
       }
-      for (const p of r.pezzi) await db.pezzi.add({ ...p, beatId: nuovoBeat.get(p.beatId) ?? null });
+      const nuovoPezzo = new Map(Object.entries(r.pezzoGia).map(([v, id]) => [Number(v), id]));
+      for (const p of r.pezzi) {
+        const { vecchioId, ...resto } = p;
+        const id = await db.pezzi.add({ ...resto, beatId: nuovoBeat.get(p.beatId) ?? null });
+        if (vecchioId != null) nuovoPezzo.set(vecchioId, id);
+      }
+      for (const t of r.take) {
+        const audioId = nuovoAudio.get(t.audioId);
+        const pezzoId = nuovoPezzo.get(t.pezzoId);
+        if (audioId == null || pezzoId == null) continue;
+        await db.take.add({ ...t, audioId, pezzoId });
+      }
       if (r.meta.nome) await db.meta.put({ chiave: 'nome', valore: r.meta.nome });
       if (r.meta.giorni) await db.meta.put({ chiave: 'giorni', valore: r.meta.giorni });
     }),
   );
-  return r.pezzi.length + r.idee.length + r.beat.length + Object.keys(r.meta).length;
+  return r.pezzi.length + r.idee.length + r.beat.length + r.take.length + Object.keys(r.meta).length;
 }

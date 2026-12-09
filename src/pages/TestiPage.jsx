@@ -7,13 +7,14 @@ import { titolo, anteprima, cerca, dataBreve, conteggi, normalizza } from '../li
 import Pannello, { Marchio } from '../components/Pannello.jsx';
 import Foglio from '../components/Foglio.jsx';
 import Icona from '../components/Icona.jsx';
+import Meta from '../components/Meta.jsx';
 
 function infoPezzo(p, beat) {
   const { righe } = conteggi(p.testo);
   const parti = [dataBreve(p.modificata)];
   if (righe) parti.push(`${righe} ${righe === 1 ? 'barra' : 'barre'}`);
   if (beat) parti.push(beat.bpm ? `beat ${beat.bpm} bpm` : 'beat');
-  return parti.join(' · ');
+  return parti;
 }
 
 const minuti = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
@@ -131,7 +132,7 @@ export default function TestiPage({ attiva, mostra }) {
               <Link to={`/pezzo/${p.id}`} className="voce">
                 <div className="voce-titolo">{titolo(p)}</div>
                 <div className="voce-sotto">
-                  <span className="voce-info">{infoPezzo(p, beatPerId.get(p.beatId))}</span>
+                  <Meta className="voce-info" parti={infoPezzo(p, beatPerId.get(p.beatId))} />
                   {(riga || anteprima(p.testo)) && <span className="voce-anteprima">{riga || anteprima(p.testo)}</span>}
                 </div>
               </Link>
