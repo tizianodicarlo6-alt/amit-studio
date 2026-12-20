@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db, aggiornaBozza, eliminaBozza } from '../db/db.js';
+import { db, conDb, aggiornaBozza, eliminaBozza } from '../db/db.js';
 import {
   SUONI,
   PASSI,
@@ -33,7 +33,7 @@ export default function BozzaPage() {
   const { id: idTesto } = useParams();
   const id = Number(idTesto);
   const navigate = useNavigate();
-  const salvata = useLiveQuery(() => db.bozze.get(id).then((b) => b || null), [id]);
+  const salvata = useLiveQuery(() => conDb(() => db.bozze.get(id)).then((b) => b || null), [id]);
 
   const [storia, setStoria] = useState(null); // { passato, presente: { bpm, swing, passi } }
   const [titolo, setTitolo] = useState('');

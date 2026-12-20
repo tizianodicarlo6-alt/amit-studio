@@ -199,11 +199,19 @@ export function aggiornaBozza(id, cambi) {
 export function eliminaBozza(id) {
   return conDb(() => db.bozze.delete(id));
 }
+// Le bozze si leggono tutte insieme (getAll) e si ordinano qui: Safari su iPhone a volte non riesce ad aprire
+// un cursore sulla tabella ("UnknownError: Unable to open cursor") e con orderBy/filter l'app restava nera (20/12/2026).
+/** Tutte le bozze, la più recente per prima; se il database non risponde, lista vuota invece di un errore. */
+export function leggiBozze() {
+  return conDb(() => db.bozze.toArray())
+    .then((tutte) => tutte.sort((a, b) => (b.modificata || 0) - (a.modificata || 0)))
+    .catch(() => []);
+}
 /** Toglie le bozze senza titolo e senza nessun passo acceso. */
-export function eliminaBozzeVuote() {
-  return conDb(() =>
-    db.bozze.filter((b) => !(b.titolo || '').trim() && !Object.values(b.passi || {}).some((riga) => (riga || []).some((v) => v))).delete(),
-  );
+export async function eliminaBozzeVuote() {
+  const tutte = await conDb(() => db.bozze.toArray());
+  const vuote = tutte.filter((b) => !(b.titolo || '').trim() && !Object.values(b.passi || {}).some((riga) => (riga || []).some((v) => v)));
+  if (vuote.length) await conDb(() => db.bozze.bulkDelete(vuote.map((b) => b.id)));
 }
 
 // ---------- Idee ----------
