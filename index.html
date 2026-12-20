@@ -15,6 +15,52 @@
   </head>
   <body>
     <div id="root"></div>
+    <script>
+      // Se l'app si blocca all'avvio, invece dello schermo nero mostra l'errore (da mandare in uno screenshot).
+      (function () {
+        var errori = [];
+        function vuota() {
+          var root = document.getElementById('root');
+          return !root || !root.children.length;
+        }
+        // si mostra solo se l'app non c'è (schermo nero): un errore piccolo con l'app aperta non deve coprirla
+        function mostra(testo) {
+          errori.push(String(testo).slice(0, 300));
+          setTimeout(function () { if (vuota()) disegna(); }, 60);
+        }
+        function disegna() {
+          var el = document.getElementById('errore-avvio');
+          if (!el) {
+            el = document.createElement('div');
+            el.id = 'errore-avvio';
+            el.style.cssText = 'position:fixed;inset:0;z-index:99;padding:60px 24px;background:#000;color:#fff;font:16px/1.5 -apple-system,system-ui,sans-serif;overflow:auto';
+            document.body.appendChild(el);
+          }
+          el.innerHTML = '';
+          var t = document.createElement('p');
+          t.style.fontWeight = '600';
+          t.textContent = "Amit Studio non riesce a partire. Fai uno screenshot di questa pagina e mandalo. I tuoi testi restano nel telefono.";
+          el.appendChild(t);
+          errori.forEach(function (e) {
+            var p = document.createElement('p');
+            p.style.color = '#9b9b9b';
+            p.textContent = e;
+            el.appendChild(p);
+          });
+          var b = document.createElement('button');
+          b.textContent = 'Riprova';
+          b.style.cssText = 'margin-top:16px;height:44px;padding:0 20px;border-radius:12px;border:0;background:#fff;color:#000;font-size:16px;font-weight:600';
+          b.onclick = function () { location.reload(); };
+          el.appendChild(b);
+        }
+        window.__mostraErrore = mostra;
+        window.addEventListener('error', function (e) { mostra((e.message || 'Errore') + (e.filename ? ' (' + e.filename.split('/').pop() + ':' + e.lineno + ')' : '')); });
+        window.addEventListener('unhandledrejection', function (e) { var r = e.reason; mostra('Promessa: ' + ((r && (r.name + ': ' + r.message)) || r)); });
+        setTimeout(function () {
+          if (vuota() && !document.getElementById('errore-avvio')) mostra("L'app non è partita entro 8 secondi.");
+        }, 8000);
+      })();
+    </script>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
