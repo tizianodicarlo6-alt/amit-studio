@@ -73,7 +73,7 @@ export function Mix({ b, cambia }) {
   return (
     <section className="armonia mix-bozza" aria-label="Mix">
       <span className="etichetta">Mix</span>
-      {PARTI.map((p) => (
+      {PARTI.filter((p) => p.id !== 'sample' || b.sample).map((p) => (
         <label key={p.id} className="swing">
           <span className="mix-nome">{p.nome}</span>
           <input

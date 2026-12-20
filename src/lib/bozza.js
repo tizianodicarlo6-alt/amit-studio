@@ -5,6 +5,7 @@
 // Groove pronti e suoni ripresi dalla V2 (amit/src/features/bozza/music.js e synth.js).
 import { normalizzaArmonia, armoniaVuota } from './armonia.js';
 import { normalizzaStruttura } from './struttura.js';
+import { normalizzaSample, normalizzaSuoniPad } from './sample.js';
 
 export const PASSI = 16;
 
@@ -25,7 +26,7 @@ const vuoti = () => Object.fromEntries(SUONI.map((s) => [s.id, Array(PASSI).fill
 const limita = (n, min, max, base) => (Number.isFinite(Number(n)) ? Math.min(max, Math.max(min, Math.round(Number(n)))) : base);
 
 export function nuovaBozza(adesso = Date.now()) {
-  return { titolo: '', bpm: 140, swing: 0, passi: vuoti(), ...normalizzaArmonia({}), struttura: [], creata: adesso, modificata: adesso };
+  return { titolo: '', bpm: 140, swing: 0, passi: vuoti(), ...normalizzaArmonia({}), struttura: [], sample: null, suoniPad: {}, creata: adesso, modificata: adesso };
 }
 
 /** Completa e ripara una bozza (campi mancanti, numeri fuori misura). */
@@ -44,12 +45,14 @@ export function normalizzaBozza(b = {}) {
     passi,
     ...normalizzaArmonia(b),
     struttura: normalizzaStruttura(b.struttura),
+    sample: normalizzaSample(b.sample),
+    suoniPad: normalizzaSuoniPad(b.suoniPad),
     creata: b.creata ?? base.creata,
     modificata: b.modificata ?? base.creata,
   };
 }
 
-export const vuota = (b) => SUONI.every((s) => b.passi[s.id].every((v) => !v)) && armoniaVuota(normalizzaArmonia(b));
+export const vuota = (b) => SUONI.every((s) => b.passi[s.id].every((v) => !v)) && armoniaVuota(normalizzaArmonia(b)) && !b.sample && !Object.keys(b.suoniPad || {}).length;
 
 /** Tocco sulla griglia: acceso → spento, spento → acceso. */
 export function cambiaPasso(passi, id, i) {

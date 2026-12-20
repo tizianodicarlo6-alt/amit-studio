@@ -272,9 +272,10 @@ function suonaNota(ctx, uscita, strumento, midi, t, durata, vol = 1) {
 /**
  * Programma un passo del giro (batteria + accordi + 808) all'istante inizio (senza swing).
  * Usata sia dal loop dal vivo sia dal "Usa come beat" (audio calcolato in anticipo).
- * suona: con la struttura del brano, le parti accese in questa parte ({ batteria, accordi, basso, melodia }).
+ * suona: con la struttura del brano, le parti accese in questa parte ({ batteria, accordi, basso, melodia, sample }).
+ * sample: { buffer, battute, bpm, battuta (quante battute dall'inizio del loop o della parte), out }.
  */
-function programmaPasso(ctx, out, buffers, b, giro, inizio, outNote = out, suona = null) {
+function programmaPasso(ctx, out, buffers, b, giro, inizio, outNote = out, suona = null, sample = null) {
   const passo = giro % PASSI;
   const battuta = Math.floor(giro / PASSI);
   const d = durataPasso(b.bpm);
@@ -303,6 +304,16 @@ function programmaPasso(ctx, out, buffers, b, giro, inizio, outNote = out, suona
     for (const n of b.note808 || note808(b.basso || [])) {
       if (n.passo === giro) suona808(ctx, uscitaParte(ctx, outNote, 'basso', vol('basso')), nota808(b.tonalita, n.riga), t0, n.durata * d - 0.01);
     }
+  // sample: a ogni battuta il suo pezzo del loop (un loop di 2 battute suona la 1, la 2, la 1…)
+  if (passo === 0 && sample?.buffer && sample.bpm === b.bpm && on('sample')) {
+    const battuta = PASSI * d;
+    const src = ctx.createBufferSource();
+    src.buffer = sample.buffer;
+    src.connect(uscitaParte(ctx, sample.out || out, 'sample', vol('sample')));
+    const quando = Math.max(inizio, ctx.currentTime);
+    const salto = quando - inizio; // partito in ritardo (raro): si salta quel pezzetto per restare a tempo
+    src.start(quando, (sample.battuta % sample.battute) * battuta + salto, battuta - salto);
+  }
   if (on('melodia'))
     for (const n of b.noteMelodia || noteMelodia(b.melodia || [])) {
       if (n.passo === giro) suonaNota(ctx, uscitaParte(ctx, outNote, 'melodia', vol('melodia')), b.suonoMelodia || 'piano', notaMelodia(b.tonalita, n.riga), t0, n.durata * d - 0.01);
@@ -319,8 +330,18 @@ function riprendiAccordo(ctx, out, b, giro, inizio, suona = null) {
   for (const m of accordo(b.tonalita, g)) suonaNota(ctx, out, b.strumento, m, inizio, resta, (b.mix?.accordi ?? 80) / 100);
 }
 
-/** Calcola l'audio della bozza (giri interi, con la coda finale): per "Usa come beat". Con brano: tutta la struttura. */
-export async function calcolaBozza(b, giri = 8, sr = 44100, { brano = false } = {}) {
+/** Da campioni (Float32Array) a un AudioBuffer di questo ctx. */
+function inBuffer(ctx, dati, sr) {
+  const buf = ctx.createBuffer(1, dati.length, sr);
+  buf.copyToChannel(dati, 0);
+  return buf;
+}
+
+/**
+ * Calcola l'audio della bozza (giri interi, con la coda finale): per "Usa come beat". Con brano: tutta la struttura.
+ * materiale: { sample: { dati, sr, battute, bpm }, pad: { kick: { dati, sr } } } già preparati (sample a tempo, suoni propri).
+ */
+export async function calcolaBozza(b, giri = 8, sr = 44100, { brano = false, materiale = null } = {}) {
   const Off = window.OfflineAudioContext || window.webkitOfflineAudioContext;
   const d = durataPasso(b.bpm);
   const conStruttura = brano && b.struttura?.length > 0;
@@ -328,13 +349,17 @@ export async function calcolaBozza(b, giri = 8, sr = 44100, { brano = false } = 
   const durata = passi * d;
   const ctx = new Off(1, Math.ceil(sr * (durata + 1)), sr); // mono: metà memoria sul telefono
   const buffers = Object.fromEntries(await Promise.all(SUONI.map(async (s) => [s.id, await preparaSuono(s.id, sr)])));
+  for (const [id, p] of Object.entries(materiale?.pad || {})) if (b.suoniPad?.[id]) buffers[id] = inBuffer(ctx, p.dati, p.sr);
+  const ms = materiale?.sample;
+  const bufSample = ms && b.sample ? inBuffer(ctx, ms.dati, ms.sr) : null;
   const out = ctx.createGain();
   out.gain.value = 0.8;
   out.connect(ctx.destination);
   const bb = { ...b, note808: note808(b.basso || []), noteMelodia: noteMelodia(b.melodia || []) };
   for (let i = 0; i < passi; i++) {
     const pb = conStruttura ? passoNelBrano(b.struttura, i) : null;
-    programmaPasso(ctx, out, buffers, bb, pb ? pb.giro : i % PASSI_GIRO, i * d, out, pb?.suona);
+    const sample = bufSample ? { buffer: bufSample, battute: ms.battute, bpm: ms.bpm, battuta: pb ? pb.nellaParte : Math.floor(i / PASSI) } : null;
+    programmaPasso(ctx, out, buffers, bb, pb ? pb.giro : i % PASSI_GIRO, i * d, out, pb?.suona, sample);
   }
   const pronto = ctx.startRendering();
   const audio = await (pronto && pronto.then ? pronto : new Promise((ok) => (ctx.oncomplete = (e) => ok(e.renderedBuffer))));
@@ -383,10 +408,33 @@ export class MotoreBatteria {
     return (this.ctx?.outputLatency || 0) + (this.ctx?.baseLatency || 0);
   }
 
+  /**
+   * Sample e suoni propri dei pad, già preparati dalla pagina: { sample: { dati, sr, battute, bpm } | null, pad: { kick: { dati, sr } } }.
+   * Diventano AudioBuffer di questo motore (una volta sola per ogni oggetto).
+   */
+  impostaMateriale(m) {
+    this.materiale = m;
+  }
+
+  /** I suoni dei pad: quelli di serie, con al posto loro i suoni propri. */
+  suoniDeiPad() {
+    const pad = this.materiale?.pad;
+    if (!pad || !this.ctx || !this.suoni) return this.suoni;
+    const out = { ...this.suoni };
+    for (const [id, p] of Object.entries(pad)) out[id] = this.inBufferUnaVolta(p);
+    return out;
+  }
+
+  inBufferUnaVolta(p) {
+    if (!this.buffers) this.buffers = new WeakMap();
+    if (!this.buffers.has(p)) this.buffers.set(p, inBuffer(this.ctx, p.dati, p.sr));
+    return this.buffers.get(p);
+  }
+
   suona(id, quando = 0, volume = 1) {
     if (!this.ctx || !this.suoni) return;
     const src = this.ctx.createBufferSource();
-    src.buffer = this.suoni[id];
+    src.buffer = this.suoniDeiPad()[id];
     let dest = this.uscita;
     if (volume !== 1) {
       dest = this.ctx.createGain();
@@ -415,6 +463,8 @@ export class MotoreBatteria {
     this.battuteBrano = 0;
     this.passo = 0;
     this.giro = 0; // passo dentro il giro di 4 battute (0-63)
+    this.busSample = this.ctx.createGain(); // il sample ha un'uscita sua: con Stop si spegne subito
+    this.busSample.connect(this.uscita);
     this.prossimo = this.ctx.currentTime + 0.06; // inizio (senza swing) del prossimo passo da programmare
     this.inizioGiro = this.prossimo;
     this.inizioCiclo = this.prossimo;
@@ -454,6 +504,9 @@ export class MotoreBatteria {
       this.noteMel = noteMelodia(b.melodia || []);
     }
     const bb = { ...b, note808: this.note, noteMelodia: this.noteMel };
+    const pad = this.suoniDeiPad();
+    const ms = b.sample ? this.materiale?.sample : null;
+    const bufSample = ms ? this.inBufferUnaVolta(ms) : null;
     while (this.prossimo < this.ctx.currentTime + AVANTI) {
       // nel brano il passo del giro viene dalla struttura: ogni parte riparte dalla prima battuta del giro
       const pb = this.brano && b.struttura?.length ? passoNelBrano(b.struttura, this.assoluto) : null;
@@ -464,7 +517,8 @@ export class MotoreBatteria {
       }
       if (this.passo === 0) this.inizioGiro = this.prossimo;
       if (this.giro === 0) this.inizioCiclo = this.prossimo;
-      programmaPasso(this.ctx, this.uscita, this.suoni, bb, this.giro, this.prossimo, this.busNote, pb?.suona);
+      const sample = bufSample ? { buffer: bufSample, battute: ms.battute, bpm: ms.bpm, battuta: pb ? pb.nellaParte : Math.floor(this.assoluto / PASSI), out: this.busSample } : null;
+      programmaPasso(this.ctx, this.uscita, pad, bb, this.giro, this.prossimo, this.busNote, pb?.suona, sample);
       if (this.riprendi) {
         this.riprendi = false;
         if (this.passo !== 0) riprendiAccordo(this.ctx, this.busNote, bb, this.giro, this.prossimo, pb?.suona);
@@ -492,6 +546,14 @@ export class MotoreBatteria {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
     this.sfumaNote();
+    const bs = this.busSample;
+    if (bs && this.ctx) {
+      const t = this.ctx.currentTime;
+      bs.gain.setValueAtTime(bs.gain.value, t);
+      bs.gain.linearRampToValueAtTime(0, t + 0.04);
+      setTimeout(() => bs.disconnect(), 200);
+    }
+    this.busSample = null;
   }
 
   /** Secondi dall'inizio del giro in corso, per quello che si SENTE adesso. */
@@ -544,5 +606,6 @@ export class MotoreBatteria {
     this.ctx?.close().catch(() => {});
     this.ctx = null;
     this.suoni = null;
+    this.buffers = null; // gli AudioBuffer del sample e dei pad erano di questo ctx
   }
 }

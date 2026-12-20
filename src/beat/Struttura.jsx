@@ -6,6 +6,7 @@ import { PARTI } from '../lib/armonia.js';
 import Foglio from '../components/Foglio.jsx';
 
 const minuti = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+const CORTE = { batteria: 'Bat', accordi: 'Acc', basso: '808', melodia: 'Mel', sample: 'Smp' };
 const CORTO = { intro: 'Intro', strofa: 'Strofa', rit: 'Rit', bridge: 'Bridge', outro: 'Outro' };
 
 export default function Struttura({ b, cambia, modo, cambiaModo, suonaDa, battutaOra }) {
@@ -18,6 +19,7 @@ export default function Struttura({ b, cambia, modo, cambiaModo, suonaDa, battut
   const metti = (fn) => cambia((p) => ({ struttura: fn(p.struttura) }));
   const aggiorna = (i, c) => metti((st) => st.map((p, k) => (k === i ? { ...p, ...c } : p)));
   const parte = typeof foglio === 'number' ? s[foglio] : null;
+  const voci = PARTI.filter((x) => x.id !== 'sample' || b.sample); // l'interruttore del sample solo se c'è un sample
 
   return (
     <section className="armonia struttura" aria-label="Struttura del brano">
@@ -76,9 +78,9 @@ export default function Struttura({ b, cambia, modo, cambiaModo, suonaDa, battut
                 <button className={`parte-riga${ora === i ? ' ora' : ''}`} onClick={() => setFoglio(i)}>
                   <span className="parte-nome">{nomi[i]}</span>
                   <span className="parte-suona">
-                    {PARTI.map((x) => (
+                    {voci.map((x) => (
                       <span key={x.id} className={p.suona[x.id] ? 'on' : ''}>
-                        {x.nome === 'Batteria' ? 'Bat' : x.nome === 'Accordi' ? 'Acc' : x.nome === 'Melodia' ? 'Mel' : x.nome}
+                        {CORTE[x.id]}
                       </span>
                     ))}
                   </span>
@@ -142,7 +144,7 @@ export default function Struttura({ b, cambia, modo, cambiaModo, suonaDa, battut
             </div>
             <span className="etichetta">Cosa suona</span>
             <div className="scelte">
-              {PARTI.map((x) => (
+              {voci.map((x) => (
                 <button key={x.id} className={`groove-tasto${parte.suona[x.id] ? ' scelto' : ''}`} aria-pressed={parte.suona[x.id]} onClick={() => aggiorna(foglio, { suona: { ...parte.suona, [x.id]: !parte.suona[x.id] } })}>
                   {x.nome}
                 </button>

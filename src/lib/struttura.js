@@ -4,18 +4,18 @@
 
 const PASSI = 16;
 const GIRO = 4; // battute del giro della bozza
-const VOCI = ['batteria', 'accordi', 'basso', 'melodia'];
+const VOCI = ['batteria', 'accordi', 'basso', 'melodia', 'sample'];
 
 export const MISURE = [4, 8, 12, 16, 24, 32];
 // Tetto del brano: oltre, l'audio intero non sta nella memoria dell'iPhone (un brano rap ne ha 50-80)
 export const MAX_BATTUTE = 128;
 
 export const TIPI = [
-  { id: 'intro', nome: 'Intro', battute: 4, suona: ['accordi', 'melodia'] },
-  { id: 'strofa', nome: 'Strofa', battute: 16, suona: ['batteria', 'accordi', 'basso'] },
-  { id: 'rit', nome: 'Ritornello', battute: 8, suona: ['batteria', 'accordi', 'basso', 'melodia'] },
-  { id: 'bridge', nome: 'Bridge', battute: 8, suona: ['accordi', 'basso', 'melodia'] },
-  { id: 'outro', nome: 'Outro', battute: 4, suona: ['accordi', 'melodia'] },
+  { id: 'intro', nome: 'Intro', battute: 4, suona: ['accordi', 'melodia', 'sample'] },
+  { id: 'strofa', nome: 'Strofa', battute: 16, suona: ['batteria', 'accordi', 'basso', 'sample'] },
+  { id: 'rit', nome: 'Ritornello', battute: 8, suona: ['batteria', 'accordi', 'basso', 'melodia', 'sample'] },
+  { id: 'bridge', nome: 'Bridge', battute: 8, suona: ['accordi', 'basso', 'melodia', 'sample'] },
+  { id: 'outro', nome: 'Outro', battute: 4, suona: ['accordi', 'melodia', 'sample'] },
 ];
 export const tipo = (id) => TIPI.find((t) => t.id === id) || TIPI[1];
 
@@ -103,5 +103,5 @@ export function passoNelBrano(s, passo) {
   const battuta = Math.floor(q / PASSI);
   const { indice, parte, inizio } = parteAlla(s, battuta);
   const giro = ((battuta - inizio) % GIRO) * PASSI + (q % PASSI);
-  return { indice, giro, suona: parte.suona, battuta };
+  return { indice, giro, suona: parte.suona, battuta, nellaParte: battuta - inizio };
 }

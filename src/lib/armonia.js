@@ -19,8 +19,9 @@ export const PARTI = [
   { id: 'accordi', nome: 'Accordi' },
   { id: 'basso', nome: '808' },
   { id: 'melodia', nome: 'Melodia' },
+  { id: 'sample', nome: 'Sample' },
 ];
-const MIX_BASE = { batteria: 90, accordi: 60, basso: 85, melodia: 70 };
+const MIX_BASE = { batteria: 90, accordi: 60, basso: 85, melodia: 70, sample: 75 };
 const PASSI_GIRO = BATTUTE * 16;
 
 const NOMI = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];

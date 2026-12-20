@@ -36,7 +36,7 @@ test('nell\'intro niente batteria, nel ritornello suona tutto', () => {
   assert.equal(intro.suona.batteria, false);
   assert.equal(intro.suona.accordi, true);
   const rit = nuovaParte('rit');
-  assert.deepEqual(rit.suona, { batteria: true, accordi: true, basso: true, melodia: true });
+  assert.deepEqual(rit.suona, { batteria: true, accordi: true, basso: true, melodia: true, sample: true });
 });
 
 test('ogni tipo ha battute tra le misure possibili, multiple del giro di 4', () => {
@@ -105,6 +105,7 @@ test('passo nel brano: ogni parte riparte dalla prima battuta del giro', () => {
   // battuta 9 = rit, sesta battuta → battuta 1 del giro, passo 5
   p = passoNelBrano(s, 9 * 16 + 5);
   assert.equal(p.giro, 1 * 16 + 5);
+  assert.equal(p.nellaParte, 5, 'sesta battuta del ritornello (per il sample)');
   // dopo la fine ricomincia (il brano gira in tondo)
   p = passoNelBrano(s, 64 * 16 + 3);
   assert.equal(p.indice, 0);

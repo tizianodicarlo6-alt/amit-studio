@@ -4,6 +4,7 @@
 // Si leggono anche i backup vecchi (versione 1 e 2: solo "note", che diventano pezzi).
 
 import { normalizzaBozza } from './bozza.js';
+import { audioDellaBozza } from './sample.js';
 
 export const VERSIONE_BACKUP = 6;
 const ERRORE = 'Questo file non è un backup di Amit Studio.';
@@ -60,7 +61,7 @@ export function creaBackup({ pezzi = [], idee = [], beat = [], audio = [], meta 
       creata,
     })),
     progetti: progetti.map(({ nome, tracce, creata, modificata }) => ({ nome: nome || '', tracce: Array.isArray(tracce) ? tracce : [], creata, modificata })),
-    bozze: bozze.map(({ titolo, bpm, swing, passi, tonalita, strumento, accordi, basso, suonoMelodia, melodia, mix, struttura, creata, modificata }) => ({ titolo: titolo || '', bpm, swing, passi, tonalita, strumento, accordi, basso, suonoMelodia, melodia, mix, struttura: struttura || [], creata, modificata })),
+    bozze: bozze.map(({ titolo, bpm, swing, passi, tonalita, strumento, accordi, basso, suonoMelodia, melodia, mix, struttura, sample, suoniPad, creata, modificata }) => ({ titolo: titolo || '', bpm, swing, passi, tonalita, strumento, accordi, basso, suonoMelodia, melodia, mix, struttura: struttura || [], sample: sample || null, suoniPad: suoniPad || {}, creata, modificata })),
     audio: audio.map(({ id, mime, base64 }) => ({ id, mime, base64 })),
     meta: metaFile,
   };
@@ -156,8 +157,16 @@ export function daRipristinare(dati, esistenti = {}) {
     .filter((t) => t && t.audioId != null && pezziNoti.has(t.pezzoId))
     .filter((t) => !giaT.has(`${pezzoGia[t.pezzoId] ?? 'nuovo'}|${chiaveTake(t)}`));
 
+  // Bozze di beat: riparate (16 passi, BPM nei limiti); quelle già nel telefono non si rimettono.
+  const giaBz = new Set((esistenti.bozze || []).map(chiaveBozza));
+  const bozze = (Array.isArray(dati.bozze) ? dati.bozze : [])
+    .filter((b) => b && typeof b === 'object')
+    .map((b) => normalizzaBozza({ ...b, creata: num(b.creata, adesso), modificata: num(b.modificata, num(b.creata, adesso)) }))
+    .filter((b) => !giaBz.has(chiaveBozza(b)));
+
+  // solo l'audio di quello che si rimette davvero (anche sample e suoni dei pad delle bozze nuove)
   const usati = new Set(
-    [...idee.map((i) => i.audioId), ...beat.map((b) => b.audioId), ...take.map((t) => t.audioId), ...pezzi.map((p) => p.provino?.audioId)].filter((x) => x != null),
+    [...idee.map((i) => i.audioId), ...beat.map((b) => b.audioId), ...take.map((t) => t.audioId), ...pezzi.map((p) => p.provino?.audioId), ...bozze.flatMap(audioDellaBozza)].filter((x) => x != null),
   );
   const audio = (Array.isArray(dati.audio) ? dati.audio : []).filter((a) => a && usati.has(a.id) && typeof a.base64 === 'string');
 
@@ -172,13 +181,6 @@ export function daRipristinare(dati, esistenti = {}) {
       modificata: num(p.modificata, num(p.creata, adesso)),
     }))
     .filter((p) => !giaPr.has(chiaveProgetto(p)));
-
-  // Bozze di beat: riparate (16 passi, BPM nei limiti); quelle già nel telefono non si rimettono.
-  const giaBz = new Set((esistenti.bozze || []).map(chiaveBozza));
-  const bozze = (Array.isArray(dati.bozze) ? dati.bozze : [])
-    .filter((b) => b && typeof b === 'object')
-    .map((b) => normalizzaBozza({ ...b, creata: num(b.creata, adesso), modificata: num(b.modificata, num(b.creata, adesso)) }))
-    .filter((b) => !giaBz.has(chiaveBozza(b)));
 
   return { pezzi, idee, beat, take, progetti, bozze, audio, beatGia, pezzoGia, meta };
 }

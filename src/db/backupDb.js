@@ -1,6 +1,7 @@
 // Backup e ripristino sul database (la parte pura e testata è in src/lib/backup.js).
 import { db, conDb } from './db.js';
 import { creaBackup, daRipristinare } from '../lib/backup.js';
+import { rimappaAudio } from '../lib/sample.js';
 
 function blobInBase64(blob) {
   return new Promise((ok, ko) => {
@@ -93,7 +94,7 @@ export async function ripristinaBackup(testoFile) {
       for (const p of r.progetti) {
         await db.progetti.add({ ...p, tracce: p.tracce.map((v) => nuovoPezzo.get(v)).filter((id) => id != null) });
       }
-      for (const b of r.bozze) await db.bozze.add(b);
+      for (const b of r.bozze) await db.bozze.add(rimappaAudio(b, nuovoAudio)); // sample e suoni dei pad coi nuovi id
       if (r.meta.nome) await db.meta.put({ chiave: 'nome', valore: r.meta.nome });
       if (r.meta.giorni) await db.meta.put({ chiave: 'giorni', valore: r.meta.giorni });
     }),

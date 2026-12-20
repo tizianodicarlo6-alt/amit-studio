@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db, conDb, aggiornaBozza, eliminaBozza, nuovoBeat } from '../db/db.js';
+import { db, conDb, aggiornaBozza, eliminaBozza, nuovoBeat, pulisciSampleOrfani } from '../db/db.js';
 import {
   SUONI,
   PASSI,
@@ -25,6 +25,10 @@ import { MotoreBatteria, calcolaBozza } from './motore.js';
 import Armonia from './Armonia.jsx';
 import { Melodia, Mix } from './Melodia.jsx';
 import Struttura from './Struttura.jsx';
+import Sample from './Sample.jsx';
+import { useRegistra } from './useRegistra.js';
+import { preparaSample, preparaPad, padDaFile, padDaRegistrazione, wavDelSample } from './materiale.js';
+import { audioDellaBozza } from '../lib/sample.js';
 import { creaMidi, nomeFile } from '../lib/midi.js';
 import { encodeWav } from '../lib/wav.js';
 import { useTapTempo } from '../components/useTapTempo.js';
@@ -32,7 +36,8 @@ import Foglio from '../components/Foglio.jsx';
 import Icona from '../components/Icona.jsx';
 import './beat.css';
 
-const musica = ({ bpm, swing, passi, tonalita, strumento, accordi, basso, suonoMelodia, melodia, mix, struttura }) => ({ bpm, swing, passi, tonalita, strumento, accordi, basso, suonoMelodia, melodia, mix, struttura });
+const musica = ({ bpm, swing, passi, tonalita, strumento, accordi, basso, suonoMelodia, melodia, mix, struttura, sample, suoniPad }) => ({ bpm, swing, passi, tonalita, strumento, accordi, basso, suonoMelodia, melodia, mix, struttura, sample, suoniPad });
+const TIENI = 450; // ms di pressione su un pad per aprire "suono proprio"
 const GIRI_BEAT = 8; // "Usa come beat": 8 giri da 4 battute = 32 battute
 
 export default function BozzaPage() {
@@ -52,6 +57,13 @@ export default function BozzaPage() {
   const [giroOra, setGiroOra] = useState(null); // passo nel giro di 4 battute
   const [modo, setModo] = useState('giro'); // Play suona il 'giro' (loop di 4 battute) o il 'brano' (la struttura)
   const [battutaBrano, setBattutaBrano] = useState(null); // dove siamo nel brano (per la barra)
+  const [preparo, setPreparo] = useState(false); // il sample si sta mettendo a tempo
+  const [padScelto, setPadScelto] = useState(null); // pad tenuto premuto: foglio "suono proprio"
+  const [erronePad, setErrorePad] = useState('');
+  const mic = useRegistra(); // registrazioni col microfono (sample, suoni dei pad)
+  const materiale = useRef({ sample: null, pad: {}, per: null }); // sample a tempo e suoni dei pad, pronti
+  const audioQui = useRef(new Set()); // file audio passati da questa bozza: uscendo si tolgono quelli non più usati
+  const tieni = useRef(null);
   const [calcolo, setCalcolo] = useState(null); // null | 'in corso' | 'fatto' | 'errore'
   const [invio, setInvio] = useState(null); // null | 'in corso' | { wav, midi, nome } (file pronti) | 'errore'
 
@@ -65,6 +77,7 @@ export default function BozzaPage() {
   useEffect(() => {
     if (salvata && !storia) {
       const b = normalizzaBozza(salvata);
+      for (const a of audioDellaBozza(b)) audioQui.current.add(a);
       setStoria(conStoria(musica(b)));
       setTitolo(b.titolo);
     }
@@ -137,6 +150,38 @@ export default function BozzaPage() {
     return () => cancelAnimationFrame(giro.current);
   }, [suona]);
 
+  // Sample a tempo e suoni propri dei pad: si preparano poco dopo l'ultimo cambio (stirare il sample è lento).
+  useEffect(() => {
+    if (!b) return undefined;
+    let vivo = true;
+    const t = setTimeout(async () => {
+      if (b.sample) setPreparo(true);
+      try {
+        const m = await materialePer(b);
+        if (vivo) motore.current?.impostaMateriale(m);
+      } catch (e) {
+        console.error(e);
+      } finally {
+        if (vivo) setPreparo(false);
+      }
+    }, 250);
+    return () => {
+      vivo = false;
+      clearTimeout(t);
+    };
+  }, [b?.sample, b?.bpm, b?.suoniPad]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** Il materiale giusto per questa bozza (già pronto se non è cambiato niente). */
+  async function materialePer(bz) {
+    const m = materiale.current;
+    const per = m.per;
+    if (per && per.sample === bz.sample && per.bpm === bz.bpm && per.suoniPad === bz.suoniPad) return m;
+    const pad = await preparaPad(bz.suoniPad);
+    const sample = bz.sample ? (per && per.sample === bz.sample && per.bpm === bz.bpm ? m.sample : await preparaSample(bz.sample, bz.bpm)) : null;
+    materiale.current = { sample, pad, per: { sample: bz.sample, bpm: bz.bpm, suoniPad: bz.suoniPad } };
+    return materiale.current;
+  }
+
   /** Cambia la musica della bozza; conStoria = si può annullare. */
   const cambia = useCallback((fn, conStoria = true) => {
     setStoria((s) => {
@@ -185,6 +230,62 @@ export default function BozzaPage() {
     if (!motore.current.inRiproduzione) await playStop();
   }
 
+  // Tenere premuto un pad apre il foglio per mettere un suono proprio.
+  function iniziaTieni(sid) {
+    clearTimeout(tieni.current);
+    tieni.current = setTimeout(() => {
+      setErrorePad('');
+      setPadScelto(sid);
+    }, TIENI);
+  }
+  const lasciaTieni = () => clearTimeout(tieni.current);
+
+  function mettiSuonoPad(sid, suono) {
+    if (suono) audioQui.current.add(suono.audioId);
+    cambia((p) => {
+      const suoniPad = { ...p.suoniPad };
+      if (suono) suoniPad[sid] = suono;
+      else delete suoniPad[sid];
+      return { suoniPad };
+    });
+  }
+
+  async function padFile(e) {
+    const f = e.target.files?.[0];
+    e.target.value = '';
+    const sid = padScelto;
+    if (!f || !sid) return;
+    try {
+      mettiSuonoPad(sid, await padDaFile(f));
+      setPadScelto(null);
+    } catch (err) {
+      console.error(err);
+      setErrorePad(err?.message === 'muto' ? 'Nel file non si sente niente.' : 'Non riesco a leggere questo file. Prova un mp3, un wav o un m4a.');
+    }
+  }
+
+  async function padRegistra() {
+    const sid = padScelto;
+    setErrorePad('');
+    motore.current?.ferma();
+    setSuona(false);
+    setRec(false);
+    try {
+      const r = await mic.avvia({ durata: 1.5 });
+      mettiSuonoPad(sid, await padDaRegistrazione(r));
+      setPadScelto(null);
+    } catch (err) {
+      console.error(err);
+      setErrorePad(err?.message === 'muto' ? 'Non si sente niente: avvicinati al telefono e riprova.' : err?.message || 'La registrazione non è riuscita.');
+    }
+  }
+
+  function primaDiRegistrare() {
+    motore.current?.ferma();
+    setSuona(false);
+    setRec(false);
+  }
+
   function premiPad(sid) {
     const m = motore.current;
     // il primo tocco prepara i suoni: appena pronti, suona
@@ -213,7 +314,8 @@ export default function BozzaPage() {
     setCalcolo('in corso');
     try {
       const bz = attuale.current;
-      const { audio, durata } = await calcolaBozza(bz, GIRI_BEAT, 44100, { brano: true }); // con la struttura: tutto il brano
+      const materiale = await materialePer(bz);
+      const { audio, durata } = await calcolaBozza(bz, GIRI_BEAT, 44100, { brano: true, materiale }); // con la struttura: tutto il brano
       const blob = encodeWav([audio.getChannelData(0)], audio.sampleRate);
       await nuovoBeat({ blob, mime: 'audio/wav', titolo: titolo.trim() || 'Bozza', produttore: '', bpm: bz.bpm, tonalita: bz.tonalita, durata });
       setCalcolo('fatto');
@@ -230,10 +332,13 @@ export default function BozzaPage() {
     try {
       const bz = attuale.current;
       const nome = nomeFile(titolo.trim(), bz.bpm, bz.tonalita);
-      const { audio } = await calcolaBozza(bz, 2, 44100, { brano: true });
+      const materiale = await materialePer(bz);
+      const { audio } = await calcolaBozza(bz, 2, 44100, { brano: true, materiale });
       const wav = new File([encodeWav([audio.getChannelData(0)], audio.sampleRate)], nome + '.wav', { type: 'audio/wav' });
       const midi = new File([creaMidi({ ...bz, titolo: titolo.trim() }, 2, { brano: true })], nome + '.mid', { type: 'audio/midi' });
-      setInvio({ wav, midi, nome });
+      // il sample a parte: nel .mid non può stare, così il producer ce l'ha pulito
+      const sample = bz.sample && materiale.sample ? new File([wavDelSample(materiale.sample)], nome + '-sample.wav', { type: 'audio/wav' }) : null;
+      setInvio({ wav, midi, sample, nome });
     } catch (e) {
       console.error(e);
       setInvio('errore');
@@ -242,8 +347,8 @@ export default function BozzaPage() {
 
   // La condivisione deve partire da un tocco (Safari): per questo è un secondo passo.
   async function condividi() {
-    const { wav, midi } = invio;
-    const files = [wav, midi];
+    const { wav, midi, sample } = invio;
+    const files = sample ? [wav, midi, sample] : [wav, midi];
     try {
       if (navigator.canShare?.({ files })) {
         await navigator.share({ files, title: titolo.trim() || 'Bozza', text: `Bozza di beat: ${b.bpm} bpm, ${b.tonalita}. Il file .mid ha batteria, accordi, 808 e melodia su tracce separate${b.struttura.length ? ', con il nome di ogni parte del brano' : ''}.` });
@@ -274,6 +379,7 @@ export default function BozzaPage() {
     daSalvare.current = false;
     if (b && vuota(b) && !titolo.trim()) await eliminaBozza(id);
     else if (b) await aggiornaBozza(id, b);
+    await pulisciSampleOrfani([...audioQui.current]).catch(() => {}); // dopo il salvataggio: i sample sostituiti o tolti
     navigate('/beat', { state: { scheda: 'bozze' } });
   }
 
@@ -361,18 +467,23 @@ export default function BozzaPage() {
         {SUONI.map((s) => (
           <button
             key={s.id}
-            className={`pad-tasto${acceso === s.id ? ' acceso' : ''}`}
+            className={`pad-tasto${acceso === s.id ? ' acceso' : ''}${b.suoniPad[s.id] ? ' proprio' : ''}`}
             onPointerDown={(e) => {
               e.preventDefault();
               premiPad(s.id);
+              iniziaTieni(s.id);
             }}
+            onPointerUp={lasciaTieni}
+            onPointerLeave={lasciaTieni}
+            onPointerCancel={lasciaTieni}
+            onContextMenu={(e) => e.preventDefault()}
             onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && premiPad(s.id)}
           >
             {s.nome}
           </button>
         ))}
       </div>
-      <p className="nota-bozza">{rec ? 'Suona sui pad: ogni colpo va sul passo più vicino.' : 'Accendi REC per scrivere nella griglia suonando i pad.'}</p>
+      <p className="nota-bozza">{rec ? 'Suona sui pad: ogni colpo va sul passo più vicino.' : 'Accendi REC per scrivere nella griglia suonando i pad. Tieni premuto un pad per metterci un suono tuo.'}</p>
 
       <div className="griglia" role="grid" aria-label="Griglia da 16 passi">
         {SUONI.map((s) => (
@@ -432,6 +543,7 @@ export default function BozzaPage() {
 
       <Armonia b={b} cambia={cambia} motore={motore} giroOra={giroOra} />
       <Melodia b={b} cambia={cambia} motore={motore} giroOra={giroOra} />
+      <Sample b={b} cambia={cambia} registra={mic} primaDiRegistrare={primaDiRegistrare} preparo={preparo} nuovoAudio={(a) => audioQui.current.add(a)} />
       <Mix b={b} cambia={cambia} />
       <Struttura b={b} cambia={cambia} modo={b.struttura.length ? modo : 'giro'} cambiaModo={cambiaModo} suonaDa={suonaDa} battutaOra={battutaBrano} />
 
@@ -449,7 +561,9 @@ export default function BozzaPage() {
           <p className="foglio-nota">Riprova. Se succede ancora, chiudi le altre app: serve un po' di memoria.</p>
         ) : (
           <>
-            <p className="foglio-nota">{invio?.nome}.wav e {invio?.nome}.mid</p>
+            <p className="foglio-nota">
+              {invio?.nome}.wav e {invio?.nome}.mid{invio?.sample ? `, più il sample a parte (${invio.nome}-sample.wav)` : ''}
+            </p>
             <button className="foglio-voce" onClick={condividi}>
               Condividi
             </button>
@@ -467,6 +581,34 @@ export default function BozzaPage() {
           </>
         ) : (
           <p className="foglio-nota">Riprova. Se succede ancora, chiudi le altre app e riprova: serve un po' di memoria.</p>
+        )}
+      </Foglio>
+
+      <Foglio aperto={!!padScelto} onChiudi={() => mic.stato === 'fermo' && setPadScelto(null)} titolo={padScelto ? `${SUONI.find((x) => x.id === padScelto)?.nome || ''}: il tuo suono` : ''}>
+        {mic.stato !== 'fermo' ? (
+          <p className="foglio-nota registra-pad">{mic.stato === 'lavoro' ? 'Lo preparo…' : 'Registro: fai il suono adesso'}</p>
+        ) : (
+          <>
+            <button className="foglio-voce" onClick={padRegistra}>
+              Registra un suono
+            </button>
+            <label className="foglio-voce tasto-file">
+              Da un file
+              <input type="file" accept="audio/*" onChange={padFile} />
+            </label>
+            {padScelto && b.suoniPad[padScelto] && (
+              <button
+                className="foglio-voce"
+                onClick={() => {
+                  mettiSuonoPad(padScelto, null);
+                  setPadScelto(null);
+                }}
+              >
+                Torna al suono di serie
+              </button>
+            )}
+            <p className="foglio-nota">{erronePad || 'Registri un secondo e mezzo: il silenzio prima si toglie da solo. Va bene anche un colpo sul tavolo o la tua voce.'}</p>
+          </>
         )}
       </Foglio>
 

@@ -126,7 +126,7 @@ test('melodia: due ottave della scala, note fino a un quarto', async () => {
 
 test('mix e melodia nella bozza: valori base e riparati', () => {
   const a = normalizzaArmonia({ mix: { batteria: 150, accordi: -3 }, melodia: [14, 15], suonoMelodia: 'pluck' });
-  assert.deepEqual(a.mix, { batteria: 100, accordi: 0, basso: 85, melodia: 70 });
+  assert.deepEqual(a.mix, { batteria: 100, accordi: 0, basso: 85, melodia: 70, sample: 75 });
   assert.equal(a.melodia[0], 14);
   assert.equal(a.melodia[1], null);
   assert.equal(a.suonoMelodia, 'pluck');

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { BATTUTE, TONALITA, STRUMENTI, nomeTonalita, nomeAccordo, giriPer, accordo, nota808, nome808, bassoDagliAccordi, cambia808 } from '../lib/armonia.js';
 import { PASSI } from '../lib/bozza.js';
 import Foglio from '../components/Foglio.jsx';
+import { seguiTonalita } from '../lib/sample.js';
 
 const RIGHE_808 = [7, 6, 5, 4, 3, 2, 1, 0]; // in alto le note alte
 
@@ -111,7 +112,7 @@ export default function Armonia({ b, cambia, motore, giroOra }) {
               className={`tonalita-voce${b.tonalita === t ? ' scelto' : ''}`}
               onClick={() => {
                 setFoglio(null);
-                cambia(() => ({ tonalita: t }));
+                cambia((p) => ({ tonalita: t, ...(p.sample ? { sample: { ...p.sample, semitoni: seguiTonalita(p.sample.semitoni, p.tonalita, t) } } : {}) }));
               }}
             >
               {t}

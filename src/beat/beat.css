@@ -154,3 +154,21 @@
 .foglio-parte .groove-tasto[aria-pressed='true'] { background: var(--panna); color: var(--nero); }
 .foglio-parte .groove-tasto { height: 44px; }
 .foglio-voce:disabled { opacity: 0.35; }
+
+/* ---------- Sample e suoni propri dei pad ---------- */
+.pad-tasto { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; position: relative; }
+.pad-tasto.proprio::after { content: ''; position: absolute; top: 10px; right: 10px; width: 6px; height: 6px; border-radius: 50%; background: var(--panna); }
+.tasto-file { position: relative; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.tasto-file input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; }
+.tasto-file.spento { opacity: 0.4; pointer-events: none; }
+.sample-nome { max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sample-info { margin: 8px 0 12px; }
+.sample .etichetta { display: block; margin-top: 10px; }
+.scelte-riga { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0 4px; }
+.scelte-riga.centro { justify-content: center; margin-bottom: 12px; }
+.scelte-riga .groove-tasto { height: 44px; min-width: 44px; }
+.tono-valore { min-width: 44px; text-align: center; font: 600 20px var(--testo); color: var(--panna); font-variant-numeric: tabular-nums; }
+.registra-giro { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px 0; }
+.registra-numero { font-family: var(--titoli); font-size: 64px; line-height: 1; color: var(--panna); min-height: 64px; }
+.registra-pad { padding: 18px 0; font-size: 17px; color: var(--panna); text-align: center; }
+.nota-errore { margin: 10px 0 0; font-size: 14px; line-height: 1.4; color: var(--rec); }

@@ -2,6 +2,7 @@
 // Se cambi lo schema: aggiungi una nuova db.version(n), non modificare quelle vecchie.
 import Dexie from 'dexie';
 import { normalizzaBozza, vuota } from '../lib/bozza.js';
+import { audioDellaBozza } from '../lib/sample.js';
 
 export const db = new Dexie('amit-studio');
 
@@ -200,7 +201,28 @@ export function aggiornaBozza(id, cambi) {
   return conDb(() => db.bozze.update(id, { ...cambi, modificata: Date.now() }));
 }
 export function eliminaBozza(id) {
-  return conDb(() => db.bozze.delete(id));
+  return conDb(() =>
+    db.transaction('rw', db.bozze, db.audio, async () => {
+      const b = await db.bozze.get(id);
+      await db.bozze.delete(id);
+      if (b) await db.audio.bulkDelete(audioDellaBozza(b)); // sample e suoni propri dei pad
+    }),
+  );
+}
+/** Un file audio per la bozza (sample o suono di un pad). kind 'sample': si può togliere se nessuna bozza lo usa più. */
+export function nuovoAudioSample(blob, mime) {
+  return conDb(() => db.audio.add({ blob, mime: mime || blob.type || 'audio/wav', kind: 'sample' }));
+}
+/**
+ * Uscendo da una bozza: dei file usati lì (candidati) toglie quelli che nessuna bozza usa più
+ * (sample sostituiti o tolti; finché resti nella bozza l'Annulla li ritrova).
+ */
+export async function pulisciSampleOrfani(candidati) {
+  if (!candidati.length) return;
+  const bozze = await conDb(() => db.bozze.toArray());
+  const usati = new Set(bozze.flatMap(audioDellaBozza));
+  const orfani = candidati.filter((id) => !usati.has(id));
+  if (orfani.length) await conDb(() => db.audio.bulkDelete(orfani));
 }
 // ---------- Letture senza cursore ----------
 // Safari su iPhone a volte non riesce più ad aprire un cursore ("UnknownError: Unable to open cursor", 20/12/2026):
@@ -231,6 +253,8 @@ export async function eliminaBozzeVuote() {
   const tutte = await conDb(() => db.bozze.toArray());
   const vuote = tutte.filter((b) => !(b.titolo || '').trim() && vuota(normalizzaBozza(b)));
   if (vuote.length) await conDb(() => db.bozze.bulkDelete(vuote.map((b) => b.id)));
+  const audio = vuote.flatMap(audioDellaBozza); // suoni propri dei pad di una bozza mai usata
+  if (audio.length) await conDb(() => db.audio.bulkDelete(audio));
 }
 
 // ---------- Idee ----------

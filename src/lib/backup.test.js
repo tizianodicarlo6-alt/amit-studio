@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { creaBackup, daRipristinare } from './backup.js';
+import { nuovaBozza } from './bozza.js';
 
 const pezzi = [
   { id: 1, titolo: 'Primo', testo: 'uno', finito: 0, beatId: 7, creata: 10, modificata: 20 },
@@ -171,4 +172,21 @@ test('accordi e 808 delle bozze passano nel backup', () => {
   assert.equal(r.bozze[0].basso[0], 2);
   assert.equal(r.bozze[0].melodia[5], 9);
   assert.equal(r.bozze[0].mix.accordi, 30);
+});
+
+test('sample e suoni propri dei pad delle bozze passano nel backup con il loro audio', () => {
+  const bozza = { ...nuovaBozza(5), sample: { audioId: 3, nome: 'Piano', battute: 2, semitoni: -2 }, suoniPad: { kick: { audioId: 4, nome: 'Cassa mia' } } };
+  const file = creaBackup({ bozze: [bozza], audio: [{ id: 3, mime: 'audio/wav', base64: 'AA' }, { id: 4, mime: 'audio/wav', base64: 'BB' }, { id: 5, mime: 'audio/wav', base64: 'CC' }] });
+  const r = daRipristinare(JSON.parse(JSON.stringify(file)), {});
+  assert.deepEqual(r.bozze[0].sample, { audioId: 3, nome: 'Piano', battute: 2, semitoni: -2, bpmOrigine: null });
+  assert.deepEqual(r.bozze[0].suoniPad, { kick: { audioId: 4, nome: 'Cassa mia' } });
+  assert.deepEqual(r.audio.map((a) => a.id).sort(), [3, 4], 'l\'audio che nessuno usa resta fuori');
+});
+
+test('ripristinando di nuovo, l\'audio delle bozze già nel telefono non si rimette', () => {
+  const bozza = { ...nuovaBozza(6), sample: { audioId: 3, nome: 'Piano', battute: 2, semitoni: 0 } };
+  const file = JSON.parse(JSON.stringify(creaBackup({ bozze: [bozza], audio: [{ id: 3, mime: 'audio/wav', base64: 'AA' }] })));
+  const r = daRipristinare(file, { bozze: [bozza] });
+  assert.equal(r.bozze.length, 0);
+  assert.equal(r.audio.length, 0);
 });
