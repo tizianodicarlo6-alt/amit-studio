@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db, nuovoPezzo, nuovoProgetto, eliminaPezziVuoti, eliminaIdea, leggiAudio } from '../db/db.js';
+import { db, nuovoPezzo, nuovoProgetto, eliminaPezziVuoti, eliminaIdea, leggiAudio, leggiTutti, pezziConTake } from '../db/db.js';
 import { statoTraccia, riepilogo } from '../lib/progetti.js';
 import { titolo, anteprima, cerca, dataBreve, conteggi, normalizza } from '../lib/testo.js';
 import Pannello, { Marchio } from '../components/Pannello.jsx';
@@ -39,11 +39,11 @@ export default function TestiPage({ attiva, mostra }) {
     if (attiva) eliminaPezziVuoti();
   }, [attiva]);
 
-  const pezzi = useLiveQuery(() => db.pezzi.orderBy('modificata').reverse().toArray(), []);
-  const idee = useLiveQuery(() => db.idee.orderBy('creata').reverse().toArray(), []);
+  const pezzi = useLiveQuery(() => leggiTutti('pezzi', 'modificata'), []);
+  const idee = useLiveQuery(() => leggiTutti('idee', 'creata'), []);
   const beat = useLiveQuery(() => db.beat.toArray(), []);
-  const progetti = useLiveQuery(() => db.progetti.orderBy('modificata').reverse().toArray(), []);
-  const pezziConTake = useLiveQuery(async () => new Set(await db.take.orderBy('pezzoId').uniqueKeys()), []);
+  const progetti = useLiveQuery(() => leggiTutti('progetti', 'modificata'), []);
+  const pezziConTake = useLiveQuery(() => pezziConTake(), []);
   const pezzoPerId = useMemo(() => new Map((pezzi || []).map((p) => [p.id, p])), [pezzi]);
   const beatPerId = useMemo(() => new Map((beat || []).map((b) => [b.id, b])), [beat]);
 

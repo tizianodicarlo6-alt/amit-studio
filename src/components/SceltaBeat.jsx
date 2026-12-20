@@ -1,10 +1,10 @@
 // Dentro un foglio: importa un beat dal telefono oppure scegline uno della libreria.
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db } from '../db/db.js';
+import { leggiTutti } from '../db/db.js';
 import Meta from './Meta.jsx';
 
 export default function SceltaBeat({ attuale, onScegli, onImporta }) {
-  const beat = useLiveQuery(() => db.beat.orderBy('creata').reverse().toArray(), []);
+  const beat = useLiveQuery(() => leggiTutti('beat', 'creata'), []);
   return (
     <div className="scelta-beat">
       <button className="foglio-voce" onClick={onImporta}>

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db, aggiornaProgetto, eliminaProgetto, nuovoPezzo } from '../db/db.js';
+import { db, aggiornaProgetto, eliminaProgetto, nuovoPezzo, leggiTutti, pezziConTake } from '../db/db.js';
 import { titolo as titoloDi, dataBreve } from '../lib/testo.js';
 import { statoTraccia, riepilogo, sposta, pezziFuori, NOMI_STATO } from '../lib/progetti.js';
 import Foglio from '../components/Foglio.jsx';
@@ -16,8 +16,8 @@ export default function ProgettoPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const progetto = useLiveQuery(() => db.progetti.get(id).then((p) => p || null), [id]);
-  const pezzi = useLiveQuery(() => db.pezzi.orderBy('modificata').reverse().toArray(), []);
-  const conTake = useLiveQuery(async () => new Set(await db.take.orderBy('pezzoId').uniqueKeys()), []);
+  const pezzi = useLiveQuery(() => leggiTutti('pezzi', 'modificata'), []);
+  const conTake = useLiveQuery(() => pezziConTake(), []);
   const [nome, setNome] = useState(null);
   const [foglio, setFoglio] = useState(null); // 'aggiungi' | 'menu' | 'elimina' | { traccia: i }
   const campoNome = useRef(null);

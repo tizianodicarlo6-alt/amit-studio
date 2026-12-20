@@ -4,7 +4,7 @@
 // appunti e provino (nel pezzo o su File). Il motore audio è quello della V2 (src/studio/engine.js).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db, aggiornaPezzo, nuovaTake, leggiAudio } from '../db/db.js';
+import { db, aggiornaPezzo, nuovaTake, leggiAudio, leggiTutti, takeDelPezzo } from '../db/db.js';
 import { importaBeat, scegliAudio } from '../db/beatDb.js';
 import { titolo as titoloDi } from '../lib/testo.js';
 import { sezioniDaTesto, daTake, canaliDi, nuovoCanale } from '../lib/studio.js';
@@ -54,7 +54,7 @@ export default function StudioPage({ attiva, mostra }) {
 
   // ---- il pezzo su cui lavori (si ricorda) ----
   const [scelto, setScelto] = useState(() => Number(leggi('amit.studio.pezzo')) || null);
-  const pezzi = useLiveQuery(() => db.pezzi.orderBy('modificata').reverse().toArray(), []);
+  const pezzi = useLiveQuery(() => leggiTutti('pezzi', 'modificata'), []);
   const pezzo = useMemo(() => {
     if (!pezzi?.length) return null;
     return pezzi.find((p) => p.id === scelto) || pezzi.find((p) => p.beatId) || pezzi[0];
@@ -68,7 +68,7 @@ export default function StudioPage({ attiva, mostra }) {
   const id = pezzo?.id ?? null;
   const beatId = pezzo?.beatId || null;
   const beat = useLiveQuery(() => (beatId ? db.beat.get(beatId).then((b) => b ?? null) : null), [beatId]);
-  const righeTake = useLiveQuery(() => (id ? db.take.where('pezzoId').equals(id).sortBy('creata') : []), [id]);
+  const righeTake = useLiveQuery(() => (id ? takeDelPezzo(id) : []), [id]);
   const takes = useMemo(() => (righeTake || []).map(daTake).reverse(), [righeTake]);
   const takesRef = useRef(takes);
   takesRef.current = takes;

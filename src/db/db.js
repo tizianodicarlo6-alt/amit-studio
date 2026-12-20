@@ -183,9 +183,11 @@ export function eliminaProgetto(id) {
 /** Toglie i pezzi rimasti vuoti (si tocca "+" e si torna indietro senza scrivere). */
 export function eliminaPezziVuoti() {
   return conDb(async () => {
-    const conTake = new Set(await db.take.orderBy('pezzoId').uniqueKeys());
+    const conTake = new Set((await db.take.toArray()).map((t) => t.pezzoId));
     for (const p of await db.progetti.toArray()) for (const t of p.tracce || []) conTake.add(t);
-    return db.pezzi.filter((n) => !(n.testo || '').trim() && !(n.titolo || '').trim() && !n.beatId && !conTake.has(n.id)).delete();
+    const vuoti = (await db.pezzi.toArray()).filter((n) => !(n.testo || '').trim() && !(n.titolo || '').trim() && !n.beatId && !conTake.has(n.id));
+    if (vuoti.length) await db.pezzi.bulkDelete(vuoti.map((n) => n.id));
+    return vuoti.length;
   });
 }
 
@@ -199,6 +201,22 @@ export function aggiornaBozza(id, cambi) {
 export function eliminaBozza(id) {
   return conDb(() => db.bozze.delete(id));
 }
+// ---------- Letture senza cursore ----------
+// Safari su iPhone a volte non riesce più ad aprire un cursore ("UnknownError: Unable to open cursor", 20/12/2026):
+// orderBy, where e filter usano il cursore e l'app restava nera. Si legge tutta la tabella (getAll) e si ordina qui.
+/** Tutte le righe di una tabella, ordinate per un campo (la più recente per prima se giu). */
+export function leggiTutti(tabella, campo, giu = true) {
+  return conDb(() => db[tabella].toArray()).then((r) => r.sort((a, b) => ((a[campo] || 0) - (b[campo] || 0)) * (giu ? -1 : 1)));
+}
+/** Id dei pezzi che hanno almeno una registrazione nello Studio. */
+export function pezziConTake() {
+  return conDb(() => db.take.toArray()).then((t) => new Set(t.map((x) => x.pezzoId)));
+}
+/** Le take di un pezzo, in ordine di registrazione. */
+export function takeDelPezzo(pezzoId) {
+  return conDb(() => db.take.toArray()).then((t) => t.filter((x) => x.pezzoId === pezzoId).sort((a, b) => (a.creata || 0) - (b.creata || 0)));
+}
+
 // Le bozze si leggono tutte insieme (getAll) e si ordinano qui: Safari su iPhone a volte non riesce ad aprire
 // un cursore sulla tabella ("UnknownError: Unable to open cursor") e con orderBy/filter l'app restava nera (20/12/2026).
 /** Tutte le bozze, la più recente per prima; se il database non risponde, lista vuota invece di un errore. */

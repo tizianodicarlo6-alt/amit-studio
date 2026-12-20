@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db, eliminaBeat, leggiAudio, nuovaBozzaDb, eliminaBozzeVuote, leggiBozze } from '../db/db.js';
+import { db, eliminaBeat, leggiAudio, nuovaBozzaDb, eliminaBozzeVuote, leggiBozze, leggiTutti } from '../db/db.js';
 import { nuovaBozza, normalizzaBozza, SUONI } from '../lib/bozza.js';
 import { dataBreve } from '../lib/testo.js';
 import '../beat/beat.css';
@@ -20,7 +20,7 @@ export default function BeatPage({ mostra }) {
   const [scheda, setScheda] = useState(location.state?.scheda === 'bozze' ? 'bozze' : 'libreria');
   const [lavoro, setLavoro] = useState(false);
   const [scelto, setScelto] = useState(null);
-  const beat = useLiveQuery(() => db.beat.orderBy('creata').reverse().toArray(), []);
+  const beat = useLiveQuery(() => leggiTutti('beat', 'creata'), []);
   const bozze = useLiveQuery(() => leggiBozze(), []);
 
   // Bozze nuove lasciate vuote (app chiusa dentro la bozza): si tolgono, come le note vuote.
