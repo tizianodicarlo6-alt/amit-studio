@@ -2,6 +2,7 @@
 // pad che suonano subito e loop a tempo preciso con l'orologio dell'audio.
 // I 6 suoni si preparano UNA volta come audio pronto (OfflineAudioContext), poi si suonano senza calcoli.
 import { SUONI, PASSI, durataPasso, colpiDelPasso, passoDaTempo, tempoPasso } from '../lib/bozza.js';
+import { MAX_BATTUTE, battuteTotali, passoNelBrano } from '../lib/struttura.js';
 import { BATTUTE, accordo, accordoTenuto, nota808, note808, notaMelodia, noteMelodia } from '../lib/armonia.js';
 
 const PASSI_GIRO = BATTUTE * PASSI;
@@ -271,17 +272,19 @@ function suonaNota(ctx, uscita, strumento, midi, t, durata, vol = 1) {
 /**
  * Programma un passo del giro (batteria + accordi + 808) all'istante inizio (senza swing).
  * Usata sia dal loop dal vivo sia dal "Usa come beat" (audio calcolato in anticipo).
+ * suona: con la struttura del brano, le parti accese in questa parte ({ batteria, accordi, basso, melodia }).
  */
-function programmaPasso(ctx, out, buffers, b, giro, inizio, outNote = out) {
+function programmaPasso(ctx, out, buffers, b, giro, inizio, outNote = out, suona = null) {
   const passo = giro % PASSI;
   const battuta = Math.floor(giro / PASSI);
   const d = durataPasso(b.bpm);
   const t0 = inizio + (tempoPasso(passo, b.bpm, b.swing) - passo * d); // con lo swing
   const mix = b.mix || {};
   const vol = (p) => (mix[p] ?? 80) / 100;
+  const on = (p) => vol(p) > 0 && (!suona || suona[p]);
   const outBatteria = uscitaParte(ctx, out, 'batteria', vol('batteria'));
   const outRullo = uscitaParte(ctx, outBatteria, 'rullo', 0.75);
-  if (vol('batteria') > 0)
+  if (on('batteria'))
   for (const s of SUONI) {
     colpiDelPasso(b.passi[s.id][passo], passo, b.bpm, b.swing).forEach((t, k) => {
       const src = ctx.createBufferSource();
@@ -293,21 +296,22 @@ function programmaPasso(ctx, out, buffers, b, giro, inizio, outNote = out) {
   }
   // accordo a inizio battuta, per una battuta: una battuta vuota ripete quello di prima (accordoTenuto)
   const gr = passo === 0 && b.accordi ? accordoTenuto(b.accordi, battuta) : null;
-  if (gr != null && vol('accordi') > 0) {
+  if (gr != null && on('accordi')) {
     for (const m of accordo(b.tonalita, gr)) suonaNota(ctx, uscitaParte(ctx, outNote, 'accordi', vol('accordi')), b.strumento, m, t0, PASSI * d - 0.02);
   }
-  if (vol('basso') > 0)
+  if (on('basso'))
     for (const n of b.note808 || note808(b.basso || [])) {
       if (n.passo === giro) suona808(ctx, uscitaParte(ctx, outNote, 'basso', vol('basso')), nota808(b.tonalita, n.riga), t0, n.durata * d - 0.01);
     }
-  if (vol('melodia') > 0)
+  if (on('melodia'))
     for (const n of b.noteMelodia || noteMelodia(b.melodia || [])) {
       if (n.passo === giro) suonaNota(ctx, uscitaParte(ctx, outNote, 'melodia', vol('melodia')), b.suonoMelodia || 'piano', notaMelodia(b.tonalita, n.riga), t0, n.durata * d - 0.01);
     }
 }
 
 /** Accordo che deve suonare adesso a metà battuta (dopo un cambio): riparte dal passo giro per il tempo che resta. */
-function riprendiAccordo(ctx, out, b, giro, inizio) {
+function riprendiAccordo(ctx, out, b, giro, inizio, suona = null) {
+  if (suona && !suona.accordi) return;
   const passo = giro % PASSI;
   const g = accordoTenuto(b.accordi || [], Math.floor(giro / PASSI));
   if (g == null) return;
@@ -315,18 +319,23 @@ function riprendiAccordo(ctx, out, b, giro, inizio) {
   for (const m of accordo(b.tonalita, g)) suonaNota(ctx, out, b.strumento, m, inizio, resta, (b.mix?.accordi ?? 80) / 100);
 }
 
-/** Calcola l'audio della bozza (giri interi, con la coda finale): per "Usa come beat". */
-export async function calcolaBozza(b, giri = 8, sr = 44100) {
+/** Calcola l'audio della bozza (giri interi, con la coda finale): per "Usa come beat". Con brano: tutta la struttura. */
+export async function calcolaBozza(b, giri = 8, sr = 44100, { brano = false } = {}) {
   const Off = window.OfflineAudioContext || window.webkitOfflineAudioContext;
   const d = durataPasso(b.bpm);
-  const durata = giri * PASSI_GIRO * d;
+  const conStruttura = brano && b.struttura?.length > 0;
+  const passi = conStruttura ? Math.min(battuteTotali(b.struttura), MAX_BATTUTE) * PASSI : giri * PASSI_GIRO;
+  const durata = passi * d;
   const ctx = new Off(1, Math.ceil(sr * (durata + 1)), sr); // mono: metà memoria sul telefono
   const buffers = Object.fromEntries(await Promise.all(SUONI.map(async (s) => [s.id, await preparaSuono(s.id, sr)])));
   const out = ctx.createGain();
   out.gain.value = 0.8;
   out.connect(ctx.destination);
   const bb = { ...b, note808: note808(b.basso || []), noteMelodia: noteMelodia(b.melodia || []) };
-  for (let i = 0; i < giri * PASSI_GIRO; i++) programmaPasso(ctx, out, buffers, bb, i % PASSI_GIRO, i * d);
+  for (let i = 0; i < passi; i++) {
+    const pb = conStruttura ? passoNelBrano(b.struttura, i) : null;
+    programmaPasso(ctx, out, buffers, bb, pb ? pb.giro : i % PASSI_GIRO, i * d, out, pb?.suona);
+  }
   const pronto = ctx.startRendering();
   const audio = await (pronto && pronto.then ? pronto : new Promise((ok) => (ctx.oncomplete = (e) => ok(e.renderedBuffer))));
   return { audio, durata };
@@ -392,11 +401,18 @@ export class MotoreBatteria {
     return !!this.timer;
   }
 
-  /** Fa partire il loop. leggiBozza() restituisce la bozza di adesso: le modifiche si sentono al giro dopo. */
-  async avvia(leggiBozza) {
+  /**
+   * Fa partire il loop. leggiBozza() restituisce la bozza di adesso: le modifiche si sentono al giro dopo.
+   * brano: segue la struttura (parti e cosa suona), partendo da daBattuta.
+   */
+  async avvia(leggiBozza, { brano = false, daBattuta = 0 } = {}) {
     await this.sblocca();
     this.ferma();
     this.leggiBozza = leggiBozza;
+    this.brano = brano;
+    this.assoluto = daBattuta * PASSI; // passo dall'inizio del brano
+    this.inizioBrano = null;
+    this.battuteBrano = 0;
     this.passo = 0;
     this.giro = 0; // passo dentro il giro di 4 battute (0-63)
     this.prossimo = this.ctx.currentTime + 0.06; // inizio (senza swing) del prossimo passo da programmare
@@ -416,11 +432,12 @@ export class MotoreBatteria {
       this.bpmGiro = b.bpm;
     }
     // accordi e 808 suonano su un'uscita a parte: se cambiano (o cambia il BPM), quelli già partiti sfumano subito
-    if (!this.busNote || this.armoniaVista !== b.accordi || this.strumentoVisto !== b.strumento || this.tonalitaVista !== b.tonalita || this.bpmNote !== b.bpm) {
+    if (!this.busNote || this.strutturaVista !== b.struttura || this.armoniaVista !== b.accordi || this.strumentoVisto !== b.strumento || this.tonalitaVista !== b.tonalita || this.bpmNote !== b.bpm) {
       this.sfumaNote();
       this.busNote = this.ctx.createGain();
       this.busNote.connect(this.uscita);
       this.armoniaVista = b.accordi;
+      this.strutturaVista = b.struttura; // parte accesa o spenta mentre suona: si sente subito
       this.strumentoVisto = b.strumento;
       this.tonalitaVista = b.tonalita;
       this.bpmNote = b.bpm;
@@ -438,16 +455,24 @@ export class MotoreBatteria {
     }
     const bb = { ...b, note808: this.note, noteMelodia: this.noteMel };
     while (this.prossimo < this.ctx.currentTime + AVANTI) {
+      // nel brano il passo del giro viene dalla struttura: ogni parte riparte dalla prima battuta del giro
+      const pb = this.brano && b.struttura?.length ? passoNelBrano(b.struttura, this.assoluto) : null;
+      if (pb) {
+        this.giro = pb.giro;
+        this.inizioBrano = this.prossimo - this.assoluto * d;
+        this.battuteBrano = battuteTotali(b.struttura);
+      }
       if (this.passo === 0) this.inizioGiro = this.prossimo;
       if (this.giro === 0) this.inizioCiclo = this.prossimo;
-      programmaPasso(this.ctx, this.uscita, this.suoni, bb, this.giro, this.prossimo, this.busNote);
+      programmaPasso(this.ctx, this.uscita, this.suoni, bb, this.giro, this.prossimo, this.busNote, pb?.suona);
       if (this.riprendi) {
         this.riprendi = false;
-        if (this.passo !== 0) riprendiAccordo(this.ctx, this.busNote, bb, this.giro, this.prossimo);
+        if (this.passo !== 0) riprendiAccordo(this.ctx, this.busNote, bb, this.giro, this.prossimo, pb?.suona);
       }
       this.prossimo += d;
       this.passo = (this.passo + 1) % PASSI;
       this.giro = (this.giro + 1) % PASSI_GIRO;
+      this.assoluto++;
     }
   }
 
@@ -481,6 +506,14 @@ export class MotoreBatteria {
     if (pos == null) return null;
     const d = durataPasso(bpm);
     return ((Math.floor(pos / d) % PASSI) + PASSI) % PASSI;
+  }
+
+  /** Nel brano: la battuta (da 0, con i decimali) che si sente adesso, per il puntino sulla barra del brano. */
+  battutaDelBrano(bpm) {
+    if (!this.timer || !this.brano || !this.battuteBrano || this.inizioBrano == null) return null;
+    const pos = (this.ctx?.currentTime || 0) - this.ritardo - this.inizioBrano;
+    const b = pos / (durataPasso(bpm) * PASSI);
+    return ((b % this.battuteBrano) + this.battuteBrano) % this.battuteBrano;
   }
 
   /** Il passo del giro di 4 battute che si sente adesso (0-63), per l'808 e gli accordi. */

@@ -126,3 +126,31 @@
 .mix-nome { width: 72px; font-size: 14px; color: var(--tenue); }
 .manda-producer { display: block; width: 100%; min-height: 52px; margin: 18px 0 8px; border: 1px solid var(--panna); border-radius: 14px; background: none; color: var(--panna); font: 600 17px var(--testo); }
 .manda-producer:disabled { opacity: 0.5; }
+
+/* ---------- Struttura del brano ---------- */
+.nota-struttura { margin: 10px 0 12px; font-size: 15px; line-height: 1.4; color: var(--tenue); }
+.modo-suona { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0 14px; }
+.modo-suona .battuta-tasto { height: 52px; }
+.barra-brano { position: relative; display: flex; gap: 2px; height: 48px; }
+.blocco { flex-basis: 0; min-width: 0; display: flex; align-items: flex-end; padding: 0 0 6px 6px; border: 0; border-radius: 6px; background: var(--superficie); color: var(--tenue); font: 600 12px var(--testo); text-align: left; overflow: hidden; transition: transform 0.2s var(--molla); }
+.blocco span { white-space: nowrap; }
+.blocco:active { transform: scale(0.96); }
+.blocco.t-strofa { background: var(--superficie-2); color: var(--panna); }
+.blocco.t-rit { background: var(--panna); color: var(--nero); }
+.blocco.t-bridge { background: none; box-shadow: inset 0 0 0 1px var(--tenue); color: var(--panna); }
+.blocco.ora { box-shadow: inset 0 -3px 0 var(--rec); }
+.testina { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--rec); pointer-events: none; }
+.lista-parti { list-style: none; margin: 0; padding: 0; }
+.parte-riga { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 0; border: 0; border-bottom: 1px solid var(--linea); background: none; color: var(--panna); text-align: left; }
+.parte-riga.ora .parte-nome::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 8px; border-radius: 50%; background: var(--rec); vertical-align: middle; }
+.parte-nome { flex: 1; font: 600 16px var(--testo); }
+.parte-suona { display: flex; gap: 6px; font-size: 11px; font-weight: 600; color: var(--spento); }
+.parte-suona .on { color: var(--panna); }
+.parte-battute { width: 28px; text-align: right; font: 400 15px var(--testo); color: var(--tenue); font-variant-numeric: tabular-nums; }
+.aggiungi-parte { margin-top: 14px; }
+.foglio-parte { display: flex; flex-direction: column; gap: 8px; }
+.foglio-parte .etichetta { margin-top: 6px; }
+.foglio-parte .scelte { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.foglio-parte .groove-tasto[aria-pressed='true'] { background: var(--panna); color: var(--nero); }
+.foglio-parte .groove-tasto { height: 44px; }
+.foglio-voce:disabled { opacity: 0.35; }

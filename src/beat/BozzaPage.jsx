@@ -24,6 +24,7 @@ import {
 import { MotoreBatteria, calcolaBozza } from './motore.js';
 import Armonia from './Armonia.jsx';
 import { Melodia, Mix } from './Melodia.jsx';
+import Struttura from './Struttura.jsx';
 import { creaMidi, nomeFile } from '../lib/midi.js';
 import { encodeWav } from '../lib/wav.js';
 import { useTapTempo } from '../components/useTapTempo.js';
@@ -31,7 +32,7 @@ import Foglio from '../components/Foglio.jsx';
 import Icona from '../components/Icona.jsx';
 import './beat.css';
 
-const musica = ({ bpm, swing, passi, tonalita, strumento, accordi, basso, suonoMelodia, melodia, mix }) => ({ bpm, swing, passi, tonalita, strumento, accordi, basso, suonoMelodia, melodia, mix });
+const musica = ({ bpm, swing, passi, tonalita, strumento, accordi, basso, suonoMelodia, melodia, mix, struttura }) => ({ bpm, swing, passi, tonalita, strumento, accordi, basso, suonoMelodia, melodia, mix, struttura });
 const GIRI_BEAT = 8; // "Usa come beat": 8 giri da 4 battute = 32 battute
 
 export default function BozzaPage() {
@@ -49,6 +50,8 @@ export default function BozzaPage() {
   const [foglio, setFoglio] = useState(null); // 'menu' | 'svuota' | 'elimina'
   const [scriviBpm, setScriviBpm] = useState(null);
   const [giroOra, setGiroOra] = useState(null); // passo nel giro di 4 battute
+  const [modo, setModo] = useState('giro'); // Play suona il 'giro' (loop di 4 battute) o il 'brano' (la struttura)
+  const [battutaBrano, setBattutaBrano] = useState(null); // dove siamo nel brano (per la barra)
   const [calcolo, setCalcolo] = useState(null); // null | 'in corso' | 'fatto' | 'errore'
   const [invio, setInvio] = useState(null); // null | 'in corso' | { wav, midi, nome } (file pronti) | 'errore'
 
@@ -121,11 +124,13 @@ export default function BozzaPage() {
     if (!suona) {
       setPassoOra(null);
       setGiroOra(null);
+      setBattutaBrano(null);
       return undefined;
     }
     const anima = () => {
       setPassoOra(motore.current.passoAttuale(attuale.current.bpm));
       setGiroOra(motore.current.passoDelGiro(attuale.current.bpm));
+      setBattutaBrano(motore.current.battutaDelBrano(attuale.current.bpm));
       giro.current = requestAnimationFrame(anima);
     };
     giro.current = requestAnimationFrame(anima);
@@ -151,8 +156,24 @@ export default function BozzaPage() {
       return;
     }
     m.sblocca();
-    await m.avvia(() => attuale.current);
+    await m.avvia(() => attuale.current, { brano: modo === 'brano' && attuale.current.struttura.length > 0 });
     setSuona(true);
+  }
+
+  /** Suona il brano dalla battuta (tocco su un blocco della barra o "Suona da qui"). */
+  async function suonaDa(battuta) {
+    const m = motore.current;
+    m.sblocca();
+    setModo('brano');
+    await m.avvia(() => attuale.current, { brano: true, daBattuta: battuta });
+    setSuona(true);
+  }
+
+  /** Giro o Brano: se sta suonando, riparte da capo nel modo scelto. */
+  async function cambiaModo(nuovo) {
+    setModo(nuovo);
+    const m = motore.current;
+    if (m.inRiproduzione) await m.avvia(() => attuale.current, { brano: nuovo === 'brano' });
   }
 
   async function premiRec() {
@@ -192,7 +213,7 @@ export default function BozzaPage() {
     setCalcolo('in corso');
     try {
       const bz = attuale.current;
-      const { audio, durata } = await calcolaBozza(bz, GIRI_BEAT);
+      const { audio, durata } = await calcolaBozza(bz, GIRI_BEAT, 44100, { brano: true }); // con la struttura: tutto il brano
       const blob = encodeWav([audio.getChannelData(0)], audio.sampleRate);
       await nuovoBeat({ blob, mime: 'audio/wav', titolo: titolo.trim() || 'Bozza', produttore: '', bpm: bz.bpm, tonalita: bz.tonalita, durata });
       setCalcolo('fatto');
@@ -209,9 +230,9 @@ export default function BozzaPage() {
     try {
       const bz = attuale.current;
       const nome = nomeFile(titolo.trim(), bz.bpm, bz.tonalita);
-      const { audio } = await calcolaBozza(bz, 2);
+      const { audio } = await calcolaBozza(bz, 2, 44100, { brano: true });
       const wav = new File([encodeWav([audio.getChannelData(0)], audio.sampleRate)], nome + '.wav', { type: 'audio/wav' });
-      const midi = new File([creaMidi({ ...bz, titolo: titolo.trim() }, 2)], nome + '.mid', { type: 'audio/midi' });
+      const midi = new File([creaMidi({ ...bz, titolo: titolo.trim() }, 2, { brano: true })], nome + '.mid', { type: 'audio/midi' });
       setInvio({ wav, midi, nome });
     } catch (e) {
       console.error(e);
@@ -225,7 +246,7 @@ export default function BozzaPage() {
     const files = [wav, midi];
     try {
       if (navigator.canShare?.({ files })) {
-        await navigator.share({ files, title: titolo.trim() || 'Bozza', text: `Bozza di beat: ${b.bpm} bpm, ${b.tonalita}. Il file .mid ha batteria, accordi, 808 e melodia su tracce separate.` });
+        await navigator.share({ files, title: titolo.trim() || 'Bozza', text: `Bozza di beat: ${b.bpm} bpm, ${b.tonalita}. Il file .mid ha batteria, accordi, 808 e melodia su tracce separate${b.struttura.length ? ', con il nome di ogni parte del brano' : ''}.` });
         setInvio(null);
         return;
       }
@@ -412,11 +433,12 @@ export default function BozzaPage() {
       <Armonia b={b} cambia={cambia} motore={motore} giroOra={giroOra} />
       <Melodia b={b} cambia={cambia} motore={motore} giroOra={giroOra} />
       <Mix b={b} cambia={cambia} />
+      <Struttura b={b} cambia={cambia} modo={b.struttura.length ? modo : 'giro'} cambiaModo={cambiaModo} suonaDa={suonaDa} battutaOra={battutaBrano} />
 
       <button className="usa-beat" onClick={usaComeBeat} disabled={calcolo === 'in corso' || vuota(b)}>
         {calcolo === 'in corso' ? 'Preparo il beat…' : 'Usa come beat'}
       </button>
-      <p className="nota-bozza">Il beat va nella Libreria: lo scegli in un testo e ci registri sopra nello Studio.</p>
+      <p className="nota-bozza">{b.struttura.length ? 'Tutto il brano, con la struttura, va nella Libreria' : 'Il beat va nella Libreria'}: lo scegli in un testo e ci registri sopra nello Studio.</p>
       <button className="manda-producer" onClick={preparaInvio} disabled={invio === 'in corso' || vuota(b)}>
         {invio === 'in corso' ? 'Preparo i file…' : 'Manda al producer'}
       </button>

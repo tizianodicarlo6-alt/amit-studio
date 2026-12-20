@@ -91,3 +91,29 @@ test('nome dei file pulito', () => {
   assert.equal(nomeFile('Notte a Roma!', 140, 'F#m'), 'notte-a-roma-140bpm-Fdiesism');
   assert.equal(nomeFile('', 90, 'Am'), 'bozza-90bpm-Am');
 });
+
+test('brano: tutta la struttura, con le parti spente e i nomi delle parti', async () => {
+  const { strutturaRap, battuteTotali } = await import('./struttura.js');
+  const b = nuovaBozza(1);
+  b.passi.kick[0] = 1; // una cassa per battuta
+  b.struttura = strutturaRap(); // 64 battute: intro 4 e outro 4 senza batteria
+  const m = creaMidi(b, 2, { brano: true });
+  // solo le note della batteria (canale 10): i segnaposto delle parti aggiungono byte che il contatore semplice scambia per note
+  const casse = [...m].filter((x, i) => x === 0x99 && m[i + 1] === 36 && m[i + 2] > 0).length;
+  assert.equal(casse, battuteTotali(b.struttura) - 8);
+  const testoFile = String.fromCharCode(...m);
+  for (const nome of ['Intro', 'Ritornello 1', 'Strofa 2', 'Outro']) assert.ok(testoFile.includes(nome), nome);
+  // senza struttura, o senza brano: il giro come prima (2 giri = 8 battute)
+  assert.equal(contaNote(creaMidi(b, 2)), 8);
+  assert.equal(contaNote(creaMidi({ ...b, struttura: [] }, 2, { brano: true })), 8);
+});
+
+test('brano: 808 e melodia ripartono dal giro a ogni parte', async () => {
+  const { nuovaParte } = await import('./struttura.js');
+  const b = nuovaBozza(1);
+  b.basso[16] = 0; // 808 sulla seconda battuta del giro
+  b.struttura = [nuovaParte('strofa'), nuovaParte('rit')].map((p) => ({ ...p, battute: 4 }));
+  b.struttura[1].battute = 8;
+  // strofa 4 battute = 1 giro, rit 8 = 2 giri → 3 note
+  assert.equal(contaNote(creaMidi(b, 1, { brano: true })), 3);
+});

@@ -4,6 +4,7 @@
 // Tonalità, accordi e 808: src/lib/armonia.js (campi tonalita, accordi, basso).
 // Groove pronti e suoni ripresi dalla V2 (amit/src/features/bozza/music.js e synth.js).
 import { normalizzaArmonia, armoniaVuota } from './armonia.js';
+import { normalizzaStruttura } from './struttura.js';
 
 export const PASSI = 16;
 
@@ -24,7 +25,7 @@ const vuoti = () => Object.fromEntries(SUONI.map((s) => [s.id, Array(PASSI).fill
 const limita = (n, min, max, base) => (Number.isFinite(Number(n)) ? Math.min(max, Math.max(min, Math.round(Number(n)))) : base);
 
 export function nuovaBozza(adesso = Date.now()) {
-  return { titolo: '', bpm: 140, swing: 0, passi: vuoti(), ...normalizzaArmonia({}), creata: adesso, modificata: adesso };
+  return { titolo: '', bpm: 140, swing: 0, passi: vuoti(), ...normalizzaArmonia({}), struttura: [], creata: adesso, modificata: adesso };
 }
 
 /** Completa e ripara una bozza (campi mancanti, numeri fuori misura). */
@@ -42,6 +43,7 @@ export function normalizzaBozza(b = {}) {
     swing: limita(b.swing, 0, SWING_MAX, 0),
     passi,
     ...normalizzaArmonia(b),
+    struttura: normalizzaStruttura(b.struttura),
     creata: b.creata ?? base.creata,
     modificata: b.modificata ?? base.creata,
   };
