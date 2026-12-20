@@ -1,0 +1,90 @@
+/* Bozza di beat: pad e griglia. Bianco e nero, niente scatole: linee sottili, angoli morbidi. */
+.pagina-bozza { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 60px); }
+.pagina-bozza .tasto-icona:disabled { opacity: 0.3; }
+
+/* Trasporto: play, REC, BPM grande, tap */
+.trasporto { display: flex; align-items: center; gap: 8px; margin: 10px 0 18px; }
+.tasto-trasporto {
+  width: 52px; height: 52px; border-radius: 50%; flex: none;
+  display: grid; place-items: center;
+  background: var(--panna); color: var(--nero);
+  transition: transform 0.2s var(--molla);
+}
+.tasto-trasporto:active { transform: scale(0.92); }
+.bozza-rec {
+  display: inline-flex; align-items: center; gap: 7px; flex: none;
+  height: 40px; padding: 0 13px; border-radius: 99px;
+  border: 1px solid var(--bordo);
+  font-family: var(--titoli); font-size: 20px; letter-spacing: 0.06em; color: var(--tenue);
+  transition: color 0.2s, border-color 0.2s;
+}
+.bozza-pallino { width: 10px; height: 10px; border-radius: 50%; background: var(--spento); transition: background 0.2s; }
+.bozza-rec.attivo { color: var(--panna); border-color: var(--rec); }
+.bozza-rec.attivo .bozza-pallino { background: var(--rec); animation: bozza-lampo 1s steps(2, start) infinite; }
+
+.bpm { display: flex; align-items: baseline; gap: 2px; margin-left: auto; }
+.bpm-numero, .bpm-campo {
+  width: 56px; text-align: center;
+  font-family: var(--titoli); font-size: 40px; line-height: 1; color: var(--panna);
+  font-variant-numeric: tabular-nums;
+}
+.bpm-campo { background: var(--superficie); border: 0; outline: none; border-radius: 8px; padding: 2px 0; }
+.bpm-meno, .bpm-piu { width: 24px; height: 40px; font-size: 22px; color: var(--tenue); }
+.bpm-meno:active, .bpm-piu:active { color: var(--panna); }
+.bpm-sigla { display: none; }
+.tasto-tap {
+  height: 40px; padding: 0 12px; border-radius: 99px; flex: none;
+  background: var(--superficie); color: var(--panna); font-size: 14px; font-weight: 600;
+}
+.tasto-tap:active { background: var(--superficie-2); }
+
+/* Pad: 3 x 2, grandi, rispondono al tocco (pointerdown) */
+.pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.pad-tasto {
+  height: 84px; border-radius: 14px;
+  background: var(--superficie); border: 1px solid var(--bordo);
+  font-family: var(--titoli); font-size: 22px; letter-spacing: 0.04em; color: var(--tenue);
+  touch-action: manipulation; -webkit-user-select: none; user-select: none;
+  transition: background 0.25s, color 0.25s, transform 0.25s var(--molla);
+}
+.pad-tasto.acceso { background: var(--panna); color: var(--nero); transform: scale(0.96); transition: none; }
+.nota-bozza { margin: 8px 0 18px; font-size: 13px; color: var(--spento); text-align: center; }
+
+/* Griglia: per ogni suono il nome sopra e 16 passi in fila, a gruppi di 4 */
+.griglia-riga { margin-bottom: 10px; }
+.griglia-nome { display: block; margin-bottom: 4px; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; color: var(--tenue); }
+.griglia-passi { display: grid; grid-template-columns: repeat(16, 1fr); gap: 3px; }
+.passo {
+  height: 34px; border-radius: 5px;
+  background: var(--superficie);
+  font-size: 10px; font-weight: 700; color: var(--nero);
+  touch-action: manipulation;
+  transition: background 0.12s;
+}
+.passo.tempo { background: var(--superficie-2); }
+.passo:nth-child(4n + 1):not(:first-child) { margin-left: 4px; }
+.passo.on { background: var(--panna); }
+.passo.ora { box-shadow: inset 0 0 0 2px var(--panna); }
+.passo.on.ora { box-shadow: inset 0 0 0 2px var(--tenue); }
+
+/* Swing e groove pronti */
+.swing { display: flex; align-items: center; gap: 12px; margin: 18px 0 6px; }
+.swing input { flex: 1; accent-color: var(--panna); }
+.swing-valore { width: 40px; text-align: right; font-size: 14px; color: var(--tenue); font-variant-numeric: tabular-nums; }
+.groove { margin-top: 16px; }
+.groove-lista { display: flex; gap: 8px; overflow-x: auto; padding: 8px 0 4px; scrollbar-width: none; }
+.groove-lista::-webkit-scrollbar { display: none; }
+.groove-tasto {
+  flex: none; height: 36px; padding: 0 14px; border-radius: 99px;
+  border: 1px solid var(--bordo); color: var(--panna); font-size: 14px; font-weight: 600;
+}
+.groove-tasto:active { background: var(--superficie-2); }
+
+/* Lista delle bozze nella stanza Beat */
+.riga-bozza { display: flex; align-items: center; gap: 12px; padding: 12px 0; width: 100%; text-align: left; }
+.riga-bozza:active { opacity: 0.55; }
+.riga-bozza-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.mini-griglia { display: grid; grid-template-columns: repeat(16, 3px); grid-auto-rows: 3px; gap: 1px; flex: none; }
+.mini-griglia span { background: var(--superficie-2); border-radius: 1px; }
+.mini-griglia span.on { background: var(--panna); }
+@keyframes bozza-lampo { to { opacity: 0.25; } }

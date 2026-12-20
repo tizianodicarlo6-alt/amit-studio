@@ -21,6 +21,7 @@ const PERCORSI = {
   elimina: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13',
   condividi: 'M12 15V4M7 9l5-5 5 5M5 14v6h14v-6',
   spunta: 'M5 12l5 5 9-10',
+  annulla: 'M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
   cuffie: 'M4 15v-3a8 8 0 0 1 16 0v3M4 15h3v5H5a1 1 0 0 1-1-1zM20 15h-3v5h2a1 1 0 0 0 1-1z',
 };
 

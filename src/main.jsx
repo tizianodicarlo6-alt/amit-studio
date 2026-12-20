@@ -5,6 +5,7 @@ import Stanze from './components/Stanze.jsx';
 import PezzoPage from './pages/PezzoPage.jsx';
 import TuPage from './pages/TuPage.jsx';
 import ProgettoPage from './pages/ProgettoPage.jsx';
+import BozzaPage from './beat/BozzaPage.jsx';
 import '@fontsource/bebas-neue/400.css';
 import './styles.css';
 import './studio/studio.css';
@@ -22,6 +23,7 @@ createRoot(document.getElementById('root')).render(
         <Route path="/pezzo/:id" element={<PezzoPage />} />
         <Route path="/tu" element={<TuPage />} />
         <Route path="/progetto/:id" element={<ProgettoPage />} />
+        <Route path="/bozza/:id" element={<BozzaPage />} />
         <Route path="/*" element={<Stanze />} />
       </Routes>
     </HashRouter>

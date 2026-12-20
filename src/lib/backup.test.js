@@ -19,7 +19,7 @@ const audio = [
 test('il backup contiene pezzi, idee, beat e audio, senza gli id dei pezzi', () => {
   const b = creaBackup({ pezzi, idee, beat, audio }, 99);
   assert.equal(b.app, 'amit-studio');
-  assert.equal(b.versione, 5);
+  assert.equal(b.versione, 6);
   assert.equal(b.pezzi.length, 2);
   assert.equal(b.pezzi[0].id, undefined);
   assert.equal(b.pezzi[0].titolo, 'Primo');
@@ -143,4 +143,19 @@ test('lo Studio completo passa nel backup: tagli, pitch, appunti, bpm e provino'
   assert.equal(r.pezzi[0].bpm, 92);
   assert.equal(r.pezzi[0].provino.audioId, 4);
   assert.ok(r.audio.some((a) => a.id === 4)); // il file del provino viaggia col backup
+});
+
+test('le bozze di beat passano nel backup, riparate, e non si doppiano', () => {
+  const bozze = [{ id: 3, titolo: 'Idea notte', bpm: 92, swing: 30, passi: { kick: [1, 0, 0, 1], hat: [2] }, creata: 80, modificata: 81 }];
+  const b = JSON.parse(JSON.stringify(creaBackup({ pezzi, bozze })));
+  assert.equal(b.bozze[0].titolo, 'Idea notte');
+  assert.equal(b.bozze[0].id, undefined);
+  const r = daRipristinare(b, {});
+  assert.equal(r.bozze.length, 1);
+  assert.equal(r.bozze[0].bpm, 92);
+  assert.equal(r.bozze[0].passi.kick.length, 16);
+  assert.equal(r.bozze[0].passi.hat[0], 2);
+  assert.deepEqual(r.bozze[0].passi.snare, Array(16).fill(0));
+  assert.equal(daRipristinare(b, { bozze: [{ titolo: 'Idea notte', creata: 80 }] }).bozze.length, 0);
+  assert.deepEqual(daRipristinare(JSON.parse(JSON.stringify(creaBackup({ pezzi }))), {}).bozze, []);
 });

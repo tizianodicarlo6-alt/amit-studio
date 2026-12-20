@@ -1,7 +1,11 @@
-// Stanza Beat (a sinistra): la tua libreria di beat e (prossima tappa) pad e griglia per fare una bozza.
+// Stanza Beat (a sinistra): la tua libreria di beat e le bozze fatte con pad e griglia (src/beat/BozzaPage.jsx).
 import { useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db, eliminaBeat, leggiAudio } from '../db/db.js';
+import { db, eliminaBeat, leggiAudio, nuovaBozzaDb, eliminaBozzeVuote } from '../db/db.js';
+import { nuovaBozza, normalizzaBozza, SUONI } from '../lib/bozza.js';
+import { dataBreve } from '../lib/testo.js';
+import '../beat/beat.css';
 import { importaBeat, scegliAudio } from '../db/beatDb.js';
 import Pannello from '../components/Pannello.jsx';
 import Foglio from '../components/Foglio.jsx';
@@ -11,10 +15,23 @@ import Meta from '../components/Meta.jsx';
 const minuti = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
 
 export default function BeatPage({ mostra }) {
-  const [scheda, setScheda] = useState('libreria');
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [scheda, setScheda] = useState(location.state?.scheda === 'bozze' ? 'bozze' : 'libreria');
   const [lavoro, setLavoro] = useState(false);
   const [scelto, setScelto] = useState(null);
   const beat = useLiveQuery(() => db.beat.orderBy('creata').reverse().toArray(), []);
+  const bozze = useLiveQuery(() => db.bozze.orderBy('modificata').reverse().toArray(), []);
+
+  // Bozze nuove lasciate vuote (app chiusa dentro la bozza): si tolgono, come le note vuote.
+  useEffect(() => {
+    eliminaBozzeVuote().catch(() => {});
+  }, []);
+
+  async function nuova() {
+    const id = await nuovaBozzaDb(nuovaBozza());
+    navigate(`/bozza/${id}`);
+  }
 
   async function importa() {
     const file = await scegliAudio();
@@ -62,13 +79,24 @@ export default function BeatPage({ mostra }) {
       )}
 
       {scheda === 'bozze' && (
-        <div className="in-arrivo">
-          <p>
-            Qui suonerai i pad col dito, a tempo, e quello che suoni finirà nella griglia da 16 passi, dove lo sistemi.
-            Poi 808 con le note, BPM, e "Manda al producer".
-          </p>
-          <p className="etichetta">In costruzione</p>
-        </div>
+        <>
+          <button className="tasto-pieno largo" onClick={nuova}>
+            <Icona nome="nuova" size={18} /> Nuova bozza
+          </button>
+          <ul className="lista">
+            {bozze?.map((bz) => (
+              <li key={bz.id}>
+                <RigaBozza bozza={bz} onApri={() => navigate(`/bozza/${bz.id}`)} />
+              </li>
+            ))}
+          </ul>
+          {bozze && bozze.length === 0 && (
+            <p className="vuoto">
+              Suona i pad col dito e quello che suoni finisce nella griglia da 16 passi, dove lo sistemi. 808 con le note
+              e "Manda al producer" arrivano nella prossima tappa.
+            </p>
+          )}
+        </>
       )}
 
       <Foglio aperto={!!scelto} onChiudi={() => setScelto(null)} titolo={scelto?.titolo}>
@@ -134,5 +162,21 @@ function RigaBeat({ beat, onAltro }) {
       </button>
       {url && <audio ref={audio} src={url} playsInline preload="none" onPause={() => setSuona(false)} onEnded={() => setSuona(false)} />}
     </li>
+  );
+}
+
+// Una bozza in elenco: titolo, BPM, data e la griglia in piccolo.
+function RigaBozza({ bozza, onApri }) {
+  const b = normalizzaBozza(bozza);
+  return (
+    <button className="riga-bozza" onClick={onApri}>
+      <span className="mini-griglia" aria-hidden="true">
+        {SUONI.flatMap((s) => b.passi[s.id].map((v, i) => <span key={`${s.id}${i}`} className={v ? 'on' : ''} />))}
+      </span>
+      <span className="riga-bozza-info">
+        <span className="voce-titolo">{b.titolo || 'Bozza'}</span>
+        <Meta className="voce-info" parti={[`${b.bpm} bpm`, b.swing ? `swing ${b.swing}%` : null, dataBreve(b.modificata)]} />
+      </span>
+    </button>
   );
 }

@@ -79,6 +79,20 @@ db.version(5).stores({
   progetti: '++id, modificata',
 });
 
+// Versione 6: le bozze di beat (pad e griglia, stanza Beat).
+// - bozze: { titolo, bpm, swing (0-60), passi: { kick: [16 valori 0-4], ... }, creata, modificata } (vedi src/lib/bozza.js)
+db.version(6).stores({
+  note: '++id, finita, modificata',
+  pezzi: '++id, finito, modificata',
+  idee: '++id, creata',
+  audio: '++id',
+  beat: '++id, creata',
+  meta: 'chiave',
+  take: '++id, pezzoId, creata',
+  progetti: '++id, modificata',
+  bozze: '++id, modificata',
+});
+
 // ---------- Ricollegamento automatico (dalla V2) ----------
 // Safari su iPhone a volte "stacca" il database (quando chiede il microfono o quando l'app torna dal
 // background). In quel caso lo riapriamo e riproviamo una volta.
@@ -173,6 +187,23 @@ export function eliminaPezziVuoti() {
     for (const p of await db.progetti.toArray()) for (const t of p.tracce || []) conTake.add(t);
     return db.pezzi.filter((n) => !(n.testo || '').trim() && !(n.titolo || '').trim() && !n.beatId && !conTake.has(n.id)).delete();
   });
+}
+
+// ---------- Bozze di beat ----------
+export function nuovaBozzaDb(dati) {
+  return conDb(() => db.bozze.add(dati));
+}
+export function aggiornaBozza(id, cambi) {
+  return conDb(() => db.bozze.update(id, { ...cambi, modificata: Date.now() }));
+}
+export function eliminaBozza(id) {
+  return conDb(() => db.bozze.delete(id));
+}
+/** Toglie le bozze senza titolo e senza nessun passo acceso. */
+export function eliminaBozzeVuote() {
+  return conDb(() =>
+    db.bozze.filter((b) => !(b.titolo || '').trim() && !Object.values(b.passi || {}).some((riga) => (riga || []).some((v) => v))).delete(),
+  );
 }
 
 // ---------- Idee ----------

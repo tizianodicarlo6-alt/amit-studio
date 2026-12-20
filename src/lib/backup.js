@@ -1,13 +1,15 @@
 // Formato del backup: un file JSON con tutto il laboratorio.
 // Logica pura, testata: la lettura/scrittura sul database sta in src/db/backupDb.js.
-// Versione 5: pezzi, idee, beat, take dello Studio, progetti (EP/album), nome e diario, e i file audio (in base64).
+// Versione 6: pezzi, idee, beat, take dello Studio, progetti (EP/album), bozze di beat, nome e diario, e i file audio (in base64).
 // Si leggono anche i backup vecchi (versione 1 e 2: solo "note", che diventano pezzi).
 
-export const VERSIONE_BACKUP = 5;
+import { normalizzaBozza } from './bozza.js';
+
+export const VERSIONE_BACKUP = 6;
 const ERRORE = 'Questo file non è un backup di Amit Studio.';
 
 /** audio: [{ id, mime, base64 }] già convertiti. */
-export function creaBackup({ pezzi = [], idee = [], beat = [], audio = [], meta = [], take = [], progetti = [] }, adesso = Date.now()) {
+export function creaBackup({ pezzi = [], idee = [], beat = [], audio = [], meta = [], take = [], progetti = [], bozze = [] }, adesso = Date.now()) {
   const m = new Map(meta.map((x) => [x.chiave, x.valore]));
   const metaFile = {};
   if (typeof m.get('nome') === 'string' && m.get('nome')) metaFile.nome = m.get('nome');
@@ -58,6 +60,7 @@ export function creaBackup({ pezzi = [], idee = [], beat = [], audio = [], meta 
       creata,
     })),
     progetti: progetti.map(({ nome, tracce, creata, modificata }) => ({ nome: nome || '', tracce: Array.isArray(tracce) ? tracce : [], creata, modificata })),
+    bozze: bozze.map(({ titolo, bpm, swing, passi, creata, modificata }) => ({ titolo: titolo || '', bpm, swing, passi, creata, modificata })),
     audio: audio.map(({ id, mime, base64 }) => ({ id, mime, base64 })),
     meta: metaFile,
   };
@@ -67,6 +70,7 @@ const chiavePezzo = (p) => `${p.creata}|${p.titolo || ''}|${p.testo}`;
 const chiaveIdea = (i) => `${i.creata}|${i.tipo}|${i.testo || ''}`;
 const chiaveBeat = (b) => `${b.creata}|${b.titolo}`;
 const chiaveProgetto = (p) => `${p.creata}|${p.nome || ''}`;
+const chiaveBozza = (b) => `${b.creata}|${b.titolo || ''}`;
 const chiaveTake = (t) => `${t.creata}|${t.durata}|${t.ruolo || 'main'}|${t.parte ?? 0}`;
 const num = (x, riserva) => Number(x) || riserva;
 
@@ -169,5 +173,12 @@ export function daRipristinare(dati, esistenti = {}) {
     }))
     .filter((p) => !giaPr.has(chiaveProgetto(p)));
 
-  return { pezzi, idee, beat, take, progetti, audio, beatGia, pezzoGia, meta };
+  // Bozze di beat: riparate (16 passi, BPM nei limiti); quelle già nel telefono non si rimettono.
+  const giaBz = new Set((esistenti.bozze || []).map(chiaveBozza));
+  const bozze = (Array.isArray(dati.bozze) ? dati.bozze : [])
+    .filter((b) => b && typeof b === 'object')
+    .map((b) => normalizzaBozza({ ...b, creata: num(b.creata, adesso), modificata: num(b.modificata, num(b.creata, adesso)) }))
+    .filter((b) => !giaBz.has(chiaveBozza(b)));
+
+  return { pezzi, idee, beat, take, progetti, bozze, audio, beatGia, pezzoGia, meta };
 }
