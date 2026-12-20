@@ -88,3 +88,32 @@
 .mini-griglia span { background: var(--superficie-2); border-radius: 1px; }
 .mini-griglia span.on { background: var(--panna); }
 @keyframes bozza-lampo { to { opacity: 0.25; } }
+
+/* ---------- Accordi e 808 ---------- */
+.armonia { margin-top: 28px; padding-top: 18px; border-top: 1px solid var(--linea); }
+.armonia-testa, .testa-808 { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.testa-808 { margin-top: 22px; }
+.tonalita-tasto { min-height: 44px; padding: 0 14px; border: 1px solid var(--bordo); border-radius: 12px; background: none; color: var(--panna); font: 600 16px var(--testo); }
+.tonalita-tasto small { margin-left: 6px; font-weight: 400; font-size: 13px; color: var(--tenue); }
+.accordi { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 12px; }
+.accordo { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; height: 64px; border: 1px solid var(--bordo); border-radius: 12px; background: var(--superficie); color: var(--spento); font: 700 20px var(--testo); }
+.accordo small { font: 600 11px var(--testo); color: var(--spento); }
+.accordo.on { color: var(--panna); }
+.accordo.ora { border-color: var(--panna); }
+.groove-tasto.scelto { background: var(--panna); color: var(--nero); }
+.groove-tasto:disabled { opacity: 0.4; }
+.battute { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 10px 0 12px; }
+.battuta-tasto { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 44px; border: 0; border-bottom: 2px solid var(--bordo); background: none; color: var(--tenue); font: 600 15px var(--testo); }
+.battuta-tasto small { font-size: 11px; font-weight: 400; color: var(--spento); }
+.battuta-tasto.scelto { color: var(--panna); border-bottom-color: var(--panna); }
+.battuta-tasto.ora:not(.scelto) { border-bottom-color: var(--tenue); }
+.griglia-808 .griglia-riga { display: grid; grid-template-columns: 26px 1fr; align-items: center; gap: 4px; margin-bottom: 3px; }
+.griglia-808 .griglia-nome { margin: 0; font-size: 11px; }
+.griglia-808 .passo { height: 26px; }
+.tonalita-lista { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 4px 0 8px; }
+.tonalita-voce { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 56px; border: 1px solid var(--bordo); border-radius: 12px; background: none; color: var(--panna); font: 600 17px var(--testo); }
+.tonalita-voce small { font-size: 10px; font-weight: 400; color: var(--tenue); }
+.tonalita-voce.scelto { background: var(--panna); color: var(--nero); }
+.tonalita-voce.scelto small { color: var(--nero); }
+.usa-beat { display: block; width: 100%; min-height: 52px; margin: 28px 0 8px; border: 0; border-radius: 14px; background: var(--panna); color: var(--nero); font: 600 17px var(--testo); }
+.usa-beat:disabled { opacity: 0.5; }

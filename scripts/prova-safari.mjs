@@ -73,6 +73,12 @@ async function bozza(pagina) {
   await pagina.getByRole('tab', { name: 'Fai un beat' }).click();
   await pagina.getByRole('button', { name: /Nuova bozza/ }).click();
   await pagina.locator('.groove-tasto').first().click();
+  // accordi, 808 e suono (tappa 2)
+  await pagina.getByRole('button', { name: 'Dark' }).click();
+  await pagina.getByRole('button', { name: 'Segui gli accordi' }).click();
+  await pagina.getByRole('button', { name: 'Suona' }).click();
+  await pagina.waitForTimeout(1500);
+  await pagina.getByRole('button', { name: 'Ferma' }).click();
   await pagina.waitForTimeout(700);
   await pagina.locator('header button', { hasText: 'Beat' }).click();
   await pagina.locator('.riga-bozza').first().waitFor({ timeout: 5000 });

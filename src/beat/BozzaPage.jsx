@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db, conDb, aggiornaBozza, eliminaBozza } from '../db/db.js';
+import { db, conDb, aggiornaBozza, eliminaBozza, nuovoBeat } from '../db/db.js';
 import {
   SUONI,
   PASSI,
@@ -21,13 +21,16 @@ import {
   annulla,
   vuota,
 } from '../lib/bozza.js';
-import { MotoreBatteria } from './motore.js';
+import { MotoreBatteria, calcolaBozza } from './motore.js';
+import Armonia from './Armonia.jsx';
+import { encodeWav } from '../lib/wav.js';
 import { useTapTempo } from '../components/useTapTempo.js';
 import Foglio from '../components/Foglio.jsx';
 import Icona from '../components/Icona.jsx';
 import './beat.css';
 
-const musica = ({ bpm, swing, passi }) => ({ bpm, swing, passi });
+const musica = ({ bpm, swing, passi, tonalita, strumento, accordi, basso }) => ({ bpm, swing, passi, tonalita, strumento, accordi, basso });
+const GIRI_BEAT = 8; // "Usa come beat": 8 giri da 4 battute = 32 battute
 
 export default function BozzaPage() {
   const { id: idTesto } = useParams();
@@ -43,6 +46,8 @@ export default function BozzaPage() {
   const [acceso, setAcceso] = useState(null); // pad appena toccato (lampo)
   const [foglio, setFoglio] = useState(null); // 'menu' | 'svuota' | 'elimina'
   const [scriviBpm, setScriviBpm] = useState(null);
+  const [giroOra, setGiroOra] = useState(null); // passo nel giro di 4 battute
+  const [calcolo, setCalcolo] = useState(null); // null | 'in corso' | 'fatto' | 'errore'
 
   const motore = useRef(null);
   const attuale = useRef(null);
@@ -112,10 +117,12 @@ export default function BozzaPage() {
   useEffect(() => {
     if (!suona) {
       setPassoOra(null);
+      setGiroOra(null);
       return undefined;
     }
     const anima = () => {
       setPassoOra(motore.current.passoAttuale(attuale.current.bpm));
+      setGiroOra(motore.current.passoDelGiro(attuale.current.bpm));
       giro.current = requestAnimationFrame(anima);
     };
     giro.current = requestAnimationFrame(anima);
@@ -174,6 +181,22 @@ export default function BozzaPage() {
     const accende = !attuale.current.passi[sid][i];
     cambia((p) => ({ passi: cambiaPasso(p.passi, sid, i) }));
     if (accende && !m.inRiproduzione) pronti.then(() => m.suona(sid));
+  }
+
+  /** "Usa come beat": calcola l'audio della bozza e lo mette nella Libreria (per scrivere e registrare sopra). */
+  async function usaComeBeat() {
+    setFoglio(null);
+    setCalcolo('in corso');
+    try {
+      const bz = attuale.current;
+      const { audio, durata } = await calcolaBozza(bz, GIRI_BEAT);
+      const blob = encodeWav([audio.getChannelData(0)], audio.sampleRate);
+      await nuovoBeat({ blob, mime: 'audio/wav', titolo: titolo.trim() || 'Bozza', produttore: '', bpm: bz.bpm, tonalita: bz.tonalita, durata });
+      setCalcolo('fatto');
+    } catch (e) {
+      console.error(e);
+      setCalcolo('errore');
+    }
   }
 
   function salvaTitolo() {
@@ -342,8 +365,28 @@ export default function BozzaPage() {
         </div>
       </div>
 
+      <Armonia b={b} cambia={cambia} motore={motore} giroOra={giroOra} />
+
+      <button className="usa-beat" onClick={usaComeBeat} disabled={calcolo === 'in corso' || vuota(b)}>
+        {calcolo === 'in corso' ? 'Preparo il beat…' : 'Usa come beat'}
+      </button>
+      <p className="nota-bozza">Il beat va nella Libreria: lo scegli in un testo e ci registri sopra nello Studio.</p>
+
+      <Foglio aperto={calcolo === 'fatto' || calcolo === 'errore'} onChiudi={() => setCalcolo(null)} titolo={calcolo === 'fatto' ? 'Beat nella Libreria' : 'Non sono riuscito a preparare il beat'}>
+        {calcolo === 'fatto' ? (
+          <>
+            <p className="foglio-nota">{`${titolo.trim() || 'Bozza'} · ${b.bpm} bpm · ${b.tonalita}. Lo trovi in Beat, Libreria, e quando scegli il beat di un testo.`}</p>
+            <button className="foglio-voce" onClick={() => navigate('/beat', { state: { scheda: 'libreria' } })}>
+              Vai alla Libreria
+            </button>
+          </>
+        ) : (
+          <p className="foglio-nota">Riprova. Se succede ancora, chiudi le altre app e riprova: serve un po' di memoria.</p>
+        )}
+      </Foglio>
+
       <Foglio aperto={foglio === 'menu'} onChiudi={() => setFoglio(null)} titolo={titolo || 'Bozza'}>
-        <button className="foglio-voce" onClick={() => setFoglio('svuota')} disabled={vuota(b)}>
+        <button className="foglio-voce" onClick={() => setFoglio('svuota')} disabled={SUONI.every((s) => b.passi[s.id].every((v) => !v))}>
           Svuota la griglia
         </button>
         <button className="foglio-voce pericolo" onClick={() => setFoglio('elimina')}>

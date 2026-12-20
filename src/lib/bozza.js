@@ -1,7 +1,9 @@
 // Bozza di beat: pad e griglia da 16 passi (una battuta). Logica pura, testata in bozza.test.js.
 // Una bozza nel database: { titolo, bpm, swing (0-60 %), passi: { kick: [16 valori], ... }, creata, modificata }.
 // Valore di un passo: 0 spento, 1 colpo, 2-4 rullo (più colpi dentro lo stesso passo).
+// Tonalità, accordi e 808: src/lib/armonia.js (campi tonalita, accordi, basso).
 // Groove pronti e suoni ripresi dalla V2 (amit/src/features/bozza/music.js e synth.js).
+import { normalizzaArmonia, armoniaVuota } from './armonia.js';
 
 export const PASSI = 16;
 
@@ -22,7 +24,7 @@ const vuoti = () => Object.fromEntries(SUONI.map((s) => [s.id, Array(PASSI).fill
 const limita = (n, min, max, base) => (Number.isFinite(Number(n)) ? Math.min(max, Math.max(min, Math.round(Number(n)))) : base);
 
 export function nuovaBozza(adesso = Date.now()) {
-  return { titolo: '', bpm: 140, swing: 0, passi: vuoti(), creata: adesso, modificata: adesso };
+  return { titolo: '', bpm: 140, swing: 0, passi: vuoti(), ...normalizzaArmonia({}), creata: adesso, modificata: adesso };
 }
 
 /** Completa e ripara una bozza (campi mancanti, numeri fuori misura). */
@@ -39,12 +41,13 @@ export function normalizzaBozza(b = {}) {
     bpm: limita(b.bpm, BPM_MIN, BPM_MAX, base.bpm),
     swing: limita(b.swing, 0, SWING_MAX, 0),
     passi,
+    ...normalizzaArmonia(b),
     creata: b.creata ?? base.creata,
     modificata: b.modificata ?? base.creata,
   };
 }
 
-export const vuota = (b) => SUONI.every((s) => b.passi[s.id].every((v) => !v));
+export const vuota = (b) => SUONI.every((s) => b.passi[s.id].every((v) => !v)) && armoniaVuota(normalizzaArmonia(b));
 
 /** Tocco sulla griglia: acceso → spento, spento → acceso. */
 export function cambiaPasso(passi, id, i) {

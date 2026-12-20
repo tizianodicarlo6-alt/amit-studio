@@ -1,6 +1,7 @@
 // Database sul telefono (IndexedDB tramite Dexie).
 // Se cambi lo schema: aggiungi una nuova db.version(n), non modificare quelle vecchie.
 import Dexie from 'dexie';
+import { normalizzaBozza, vuota } from '../lib/bozza.js';
 
 export const db = new Dexie('amit-studio');
 
@@ -228,7 +229,7 @@ export function leggiBozze() {
 /** Toglie le bozze senza titolo e senza nessun passo acceso. */
 export async function eliminaBozzeVuote() {
   const tutte = await conDb(() => db.bozze.toArray());
-  const vuote = tutte.filter((b) => !(b.titolo || '').trim() && !Object.values(b.passi || {}).some((riga) => (riga || []).some((v) => v)));
+  const vuote = tutte.filter((b) => !(b.titolo || '').trim() && vuota(normalizzaBozza(b)));
   if (vuote.length) await conDb(() => db.bozze.bulkDelete(vuote.map((b) => b.id)));
 }
 
