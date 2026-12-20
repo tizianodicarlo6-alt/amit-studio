@@ -53,27 +53,18 @@ async function partita(pagina) {
 async function conUnTesto(pagina) {
   await pagina.goto(indirizzo);
   await partita(pagina);
-  // un testo nel database, come quelli di Kraken (scritto con l'app chiusa, come dopo un riavvio)
-  await pagina.goto(indirizzo + 'manifest.webmanifest');
-  await pagina.evaluate(
-    () =>
-      new Promise((ok, ko) => {
-        const r = indexedDB.open('amit-studio');
-        r.onerror = () => ko(r.error);
-        r.onsuccess = () => {
-          const tx = r.result.transaction('pezzi', 'readwrite');
-          tx.objectStore('pezzi').add({ titolo: 'Prova Safari', testo: 'barra uno', finito: 0, beatId: null, creata: 1, modificata: 2 });
-          tx.oncomplete = () => {
-            r.result.close();
-            ok();
-          };
-          tx.onerror = () => ko(tx.error);
-        };
-      }),
-  );
-  await pagina.goto(indirizzo);
+  // un testo scritto con l'app, come fa Kraken
+  await pagina.getByRole('button', { name: 'Nuovo testo' }).click();
+  await pagina.locator('.campo-titolo').fill('Prova Safari');
+  await pagina.locator('textarea').first().fill('prima barra della prova');
+  await pagina.waitForTimeout(1200);
+  await pagina.locator('button.tasto-testo', { hasText: 'Testi' }).click();
   await partita(pagina);
-  await pagina.getByText('Prova Safari').first().waitFor({ timeout: 5000 });
+  // riaperta da capo: il testo deve esserci ancora
+  await pagina.goto(indirizzo + '#/');
+  await pagina.reload();
+  await partita(pagina);
+  await pagina.getByText('Prova Safari').first().waitFor({ timeout: 8000 });
 }
 
 async function bozza(pagina) {
