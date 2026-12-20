@@ -73,6 +73,14 @@ async function bozza(pagina) {
   await pagina.getByRole('tab', { name: 'Fai un beat' }).click();
   await pagina.getByRole('button', { name: /Nuova bozza/ }).click();
   await pagina.locator('.groove-tasto').first().click();
+  // i fogli delle scelte si aprono sullo schermo anche in fondo alla pagina (20/12/2026 finivano fuori vista)
+  await pagina.locator('.tonalita-tasto').click();
+  const foglio = await pagina.getByRole('dialog', { name: 'Tonalità' }).boundingBox();
+  const alto = pagina.viewportSize().height;
+  await pagina.waitForTimeout(600);
+  const dopo = await pagina.getByRole('dialog', { name: 'Tonalità' }).boundingBox();
+  if (!foglio || !dopo || dopo.y > alto - 100) throw new Error('il foglio Tonalità non si vede sullo schermo');
+  await pagina.getByRole('dialog', { name: 'Tonalità' }).locator('.foglio-annulla').click();
   // accordi, 808 e suono (tappa 2)
   await pagina.getByRole('button', { name: 'Dark' }).click();
   await pagina.getByRole('button', { name: 'Segui gli accordi' }).click();
