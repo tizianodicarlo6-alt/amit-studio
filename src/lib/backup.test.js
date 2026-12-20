@@ -163,10 +163,12 @@ test('le bozze di beat passano nel backup, riparate, e non si doppiano', () => {
 test('accordi e 808 delle bozze passano nel backup', () => {
   const basso = Array(64).fill(null);
   basso[0] = 2;
-  const bozze = [{ titolo: 'Con 808', bpm: 140, swing: 0, passi: {}, tonalita: 'Cm', strumento: 'piano', accordi: [0, 5, 2, 6], basso, creata: 1, modificata: 2 }];
+  const bozze = [{ titolo: 'Con 808', bpm: 140, swing: 0, passi: {}, tonalita: 'Cm', strumento: 'piano', accordi: [0, 5, 2, 6], basso, melodia: [null, null, null, null, null, 9], mix: { accordi: 30 }, creata: 1, modificata: 2 }];
   const r = daRipristinare(JSON.parse(JSON.stringify(creaBackup({ pezzi, bozze }))), {});
   assert.equal(r.bozze[0].tonalita, 'Cm');
   assert.equal(r.bozze[0].strumento, 'piano');
   assert.deepEqual(r.bozze[0].accordi, [0, 5, 2, 6]);
   assert.equal(r.bozze[0].basso[0], 2);
+  assert.equal(r.bozze[0].melodia[5], 9);
+  assert.equal(r.bozze[0].mix.accordi, 30);
 });

@@ -107,3 +107,30 @@ test('tocco sulla griglia 808: una sola nota per passo', () => {
   b = cambia808(b, 5, 1);
   assert.equal(b[5], null);
 });
+
+test('melodia: due ottave della scala, note fino a un quarto', async () => {
+  const { notaMelodia, nomeMelodia, noteMelodia, RIGHE_MELODIA } = await import('./armonia.js');
+  assert.equal(RIGHE_MELODIA, 15);
+  assert.equal(notaMelodia('Am', 0), 57); // La3
+  assert.equal(notaMelodia('Am', 7), 69); // La4
+  assert.equal(notaMelodia('C', 0), 60);
+  assert.equal(nomeMelodia('Am', 2), 'C');
+  const m = Array(64).fill(null);
+  m[0] = 0;
+  m[12] = 4;
+  assert.deepEqual(noteMelodia(m), [
+    { passo: 0, riga: 0, durata: 4 },
+    { passo: 12, riga: 4, durata: 4 },
+  ]);
+});
+
+test('mix e melodia nella bozza: valori base e riparati', () => {
+  const a = normalizzaArmonia({ mix: { batteria: 150, accordi: -3 }, melodia: [14, 15], suonoMelodia: 'pluck' });
+  assert.deepEqual(a.mix, { batteria: 100, accordi: 0, basso: 85, melodia: 70 });
+  assert.equal(a.melodia[0], 14);
+  assert.equal(a.melodia[1], null);
+  assert.equal(a.suonoMelodia, 'pluck');
+  const m = normalizzaArmonia({});
+  m.melodia[3] = 1;
+  assert.equal(armoniaVuota(m), false);
+});

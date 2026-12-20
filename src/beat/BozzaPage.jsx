@@ -23,13 +23,15 @@ import {
 } from '../lib/bozza.js';
 import { MotoreBatteria, calcolaBozza } from './motore.js';
 import Armonia from './Armonia.jsx';
+import { Melodia, Mix } from './Melodia.jsx';
+import { creaMidi, nomeFile } from '../lib/midi.js';
 import { encodeWav } from '../lib/wav.js';
 import { useTapTempo } from '../components/useTapTempo.js';
 import Foglio from '../components/Foglio.jsx';
 import Icona from '../components/Icona.jsx';
 import './beat.css';
 
-const musica = ({ bpm, swing, passi, tonalita, strumento, accordi, basso }) => ({ bpm, swing, passi, tonalita, strumento, accordi, basso });
+const musica = ({ bpm, swing, passi, tonalita, strumento, accordi, basso, suonoMelodia, melodia, mix }) => ({ bpm, swing, passi, tonalita, strumento, accordi, basso, suonoMelodia, melodia, mix });
 const GIRI_BEAT = 8; // "Usa come beat": 8 giri da 4 battute = 32 battute
 
 export default function BozzaPage() {
@@ -48,6 +50,7 @@ export default function BozzaPage() {
   const [scriviBpm, setScriviBpm] = useState(null);
   const [giroOra, setGiroOra] = useState(null); // passo nel giro di 4 battute
   const [calcolo, setCalcolo] = useState(null); // null | 'in corso' | 'fatto' | 'errore'
+  const [invio, setInvio] = useState(null); // null | 'in corso' | { wav, midi, nome } (file pronti) | 'errore'
 
   const motore = useRef(null);
   const attuale = useRef(null);
@@ -197,6 +200,47 @@ export default function BozzaPage() {
       console.error(e);
       setCalcolo('errore');
     }
+  }
+
+  /** "Manda al producer": prepara l'audio (WAV) e le note (MIDI); poi un tocco apre la condivisione dell'iPhone. */
+  async function preparaInvio() {
+    setFoglio(null);
+    setInvio('in corso');
+    try {
+      const bz = attuale.current;
+      const nome = nomeFile(titolo.trim(), bz.bpm, bz.tonalita);
+      const { audio } = await calcolaBozza(bz, 2);
+      const wav = new File([encodeWav([audio.getChannelData(0)], audio.sampleRate)], nome + '.wav', { type: 'audio/wav' });
+      const midi = new File([creaMidi({ ...bz, titolo: titolo.trim() }, 2)], nome + '.mid', { type: 'audio/midi' });
+      setInvio({ wav, midi, nome });
+    } catch (e) {
+      console.error(e);
+      setInvio('errore');
+    }
+  }
+
+  // La condivisione deve partire da un tocco (Safari): per questo è un secondo passo.
+  async function condividi() {
+    const { wav, midi } = invio;
+    const files = [wav, midi];
+    try {
+      if (navigator.canShare?.({ files })) {
+        await navigator.share({ files, title: titolo.trim() || 'Bozza', text: `Bozza di beat: ${b.bpm} bpm, ${b.tonalita}. Il file .mid ha batteria, accordi, 808 e melodia su tracce separate.` });
+        setInvio(null);
+        return;
+      }
+    } catch (e) {
+      if (e?.name === 'AbortError') return; // chiusa dall'utente
+    }
+    // senza condivisione: si scaricano i due file
+    for (const file of files) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(file);
+      a.download = file.name;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    }
+    setInvio(null);
   }
 
   function salvaTitolo() {
@@ -366,11 +410,30 @@ export default function BozzaPage() {
       </div>
 
       <Armonia b={b} cambia={cambia} motore={motore} giroOra={giroOra} />
+      <Melodia b={b} cambia={cambia} motore={motore} giroOra={giroOra} />
+      <Mix b={b} cambia={cambia} />
 
       <button className="usa-beat" onClick={usaComeBeat} disabled={calcolo === 'in corso' || vuota(b)}>
         {calcolo === 'in corso' ? 'Preparo il beat…' : 'Usa come beat'}
       </button>
       <p className="nota-bozza">Il beat va nella Libreria: lo scegli in un testo e ci registri sopra nello Studio.</p>
+      <button className="manda-producer" onClick={preparaInvio} disabled={invio === 'in corso' || vuota(b)}>
+        {invio === 'in corso' ? 'Preparo i file…' : 'Manda al producer'}
+      </button>
+      <p className="nota-bozza">Audio (.wav) e note (.mid): il producer le apre in FL Studio, Logic o Ableton.</p>
+
+      <Foglio aperto={!!invio && invio !== 'in corso'} onChiudi={() => setInvio(null)} titolo={invio === 'errore' ? 'Non sono riuscito a preparare i file' : 'File pronti'}>
+        {invio === 'errore' ? (
+          <p className="foglio-nota">Riprova. Se succede ancora, chiudi le altre app: serve un po' di memoria.</p>
+        ) : (
+          <>
+            <p className="foglio-nota">{invio?.nome}.wav e {invio?.nome}.mid</p>
+            <button className="foglio-voce" onClick={condividi}>
+              Condividi
+            </button>
+          </>
+        )}
+      </Foglio>
 
       <Foglio aperto={calcolo === 'fatto' || calcolo === 'errore'} onChiudi={() => setCalcolo(null)} titolo={calcolo === 'fatto' ? 'Beat nella Libreria' : 'Non sono riuscito a preparare il beat'}>
         {calcolo === 'fatto' ? (

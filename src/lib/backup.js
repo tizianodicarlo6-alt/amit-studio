@@ -60,7 +60,7 @@ export function creaBackup({ pezzi = [], idee = [], beat = [], audio = [], meta 
       creata,
     })),
     progetti: progetti.map(({ nome, tracce, creata, modificata }) => ({ nome: nome || '', tracce: Array.isArray(tracce) ? tracce : [], creata, modificata })),
-    bozze: bozze.map(({ titolo, bpm, swing, passi, tonalita, strumento, accordi, basso, creata, modificata }) => ({ titolo: titolo || '', bpm, swing, passi, tonalita, strumento, accordi, basso, creata, modificata })),
+    bozze: bozze.map(({ titolo, bpm, swing, passi, tonalita, strumento, accordi, basso, suonoMelodia, melodia, mix, creata, modificata }) => ({ titolo: titolo || '', bpm, swing, passi, tonalita, strumento, accordi, basso, suonoMelodia, melodia, mix, creata, modificata })),
     audio: audio.map(({ id, mime, base64 }) => ({ id, mime, base64 })),
     meta: metaFile,
   };

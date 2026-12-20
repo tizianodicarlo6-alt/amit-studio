@@ -79,6 +79,11 @@ async function bozza(pagina) {
   await pagina.getByRole('button', { name: 'Suona' }).click();
   await pagina.waitForTimeout(1500);
   await pagina.getByRole('button', { name: 'Ferma' }).click();
+  // melodia e Manda al producer (tappa 3): i file .wav e .mid si preparano
+  await pagina.locator('.griglia-melodia .passo').first().click();
+  await pagina.getByRole('button', { name: 'Manda al producer' }).click();
+  await pagina.getByText('File pronti').waitFor({ timeout: 20000 });
+  await pagina.keyboard.press('Escape');
   await pagina.waitForTimeout(700);
   await pagina.locator('header button', { hasText: 'Beat' }).click();
   await pagina.locator('.riga-bozza').first().waitFor({ timeout: 5000 });

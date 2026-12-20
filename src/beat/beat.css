@@ -117,3 +117,12 @@
 .tonalita-voce.scelto small { color: var(--nero); }
 .usa-beat { display: block; width: 100%; min-height: 52px; margin: 28px 0 8px; border: 0; border-radius: 14px; background: var(--panna); color: var(--nero); font: 600 17px var(--testo); }
 .usa-beat:disabled { opacity: 0.5; }
+
+/* ---------- Melodia, mix, manda al producer ---------- */
+.nota-tonalita { font-size: 13px; color: var(--tenue); }
+.griglia-melodia .passo { height: 22px; }
+.griglia-melodia .tonica .griglia-nome { color: var(--panna); }
+.mix-bozza .swing { margin: 10px 0 0; }
+.mix-nome { width: 72px; font-size: 14px; color: var(--tenue); }
+.manda-producer { display: block; width: 100%; min-height: 52px; margin: 18px 0 8px; border: 1px solid var(--panna); border-radius: 14px; background: none; color: var(--panna); font: 600 17px var(--testo); }
+.manda-producer:disabled { opacity: 0.5; }

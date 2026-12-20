@@ -5,12 +5,22 @@
 
 export const BATTUTE = 4;
 
-// Suono degli accordi
+// Suono degli accordi e della melodia
 export const STRUMENTI = [
   { id: 'pad', nome: 'Pad' },
   { id: 'piano', nome: 'Piano' },
   { id: 'campane', nome: 'Campane' },
+  { id: 'pluck', nome: 'Pluck' },
 ];
+
+// Le parti del mix (volume 0-100; 0 = spenta)
+export const PARTI = [
+  { id: 'batteria', nome: 'Batteria' },
+  { id: 'accordi', nome: 'Accordi' },
+  { id: 'basso', nome: '808' },
+  { id: 'melodia', nome: 'Melodia' },
+];
+const MIX_BASE = { batteria: 90, accordi: 60, basso: 85, melodia: 70 };
 const PASSI_GIRO = BATTUTE * 16;
 
 const NOMI = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
@@ -81,6 +91,20 @@ export const nome808 = (t, riga) => NOMI[nota808(t, riga) % 12];
 
 const grado = (v) => (Number.isInteger(v) && v >= 0 && v <= 6 ? v : null);
 const riga = (v) => (Number.isInteger(v) && v >= 0 && v <= 7 ? v : null);
+const rigaMelodia = (v) => (Number.isInteger(v) && v >= 0 && v <= RIGHE_MELODIA - 1 ? v : null);
+const volume = (v, base) => (Number.isFinite(v) ? Math.min(100, Math.max(0, Math.round(v))) : base);
+
+/** Righe della melodia: due ottave della scala (0 = tonica bassa, 14 = due ottave sopra). */
+export const RIGHE_MELODIA = 15;
+/** Nota MIDI della riga della melodia, intorno al La sopra il Do centrale. */
+export function notaMelodia(t, r) {
+  const { radice, passi } = scala(t);
+  let tonica = 60 + radice; // tonica tra Do4 e Si4
+  if (tonica > 66) tonica -= 12; // non troppo acuta
+  return tonica + passi[r % 7] + 12 * Math.floor(r / 7);
+}
+const NOMI_NOTE = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
+export const nomeMelodia = (t, r) => NOMI_NOTE[notaMelodia(t, r) % 12];
 
 export function normalizzaArmonia(b = {}) {
   const acc = Array.isArray(b.accordi) ? b.accordi : [];
@@ -88,12 +112,15 @@ export function normalizzaArmonia(b = {}) {
   return {
     tonalita: TONALITA.includes(b.tonalita) ? b.tonalita : 'Am',
     strumento: STRUMENTI.some((x) => x.id === b.strumento) ? b.strumento : 'pad',
+    suonoMelodia: STRUMENTI.some((x) => x.id === b.suonoMelodia) ? b.suonoMelodia : 'piano',
+    melodia: Array.from({ length: PASSI_GIRO }, (_, i) => rigaMelodia(Array.isArray(b.melodia) ? b.melodia[i] : null)),
+    mix: Object.fromEntries(PARTI.map((p) => [p.id, volume(b.mix?.[p.id], MIX_BASE[p.id])])),
     accordi: Array.from({ length: BATTUTE }, (_, i) => grado(acc[i])),
     basso: Array.from({ length: PASSI_GIRO }, (_, i) => riga(bas[i])),
   };
 }
 
-export const armoniaVuota = (b) => b.accordi.every((a) => a == null) && b.basso.every((n) => n == null);
+export const armoniaVuota = (b) => b.accordi.every((a) => a == null) && b.basso.every((n) => n == null) && b.melodia.every((n) => n == null);
 
 /** 808 che segue gli accordi: una nota dove suona la cassa (o sul 1° e 9° passo), sulla tonica dell'accordo della battuta. */
 export function bassoDagliAccordi(accordi, kick = []) {
@@ -110,17 +137,21 @@ export function bassoDagliAccordi(accordi, kick = []) {
   return basso;
 }
 
-/** Le note dell'808 da suonare: ognuna dura fino alla nota dopo (al massimo una battuta, mai oltre la fine del giro). */
-export function note808(basso) {
+/** Le note da suonare: ognuna dura fino alla nota dopo (al massimo `max` passi, mai oltre la fine del giro). */
+export function noteDi(righe, max = 16) {
   const out = [];
-  for (let i = 0; i < basso.length; i++) {
-    if (basso[i] == null) continue;
+  for (let i = 0; i < righe.length; i++) {
+    if (righe[i] == null) continue;
     let j = i + 1;
-    while (j < basso.length && basso[j] == null) j++;
-    out.push({ passo: i, riga: basso[i], durata: Math.min(16, j - i) });
+    while (j < righe.length && righe[j] == null) j++;
+    out.push({ passo: i, riga: righe[i], durata: Math.min(max, j - i) });
   }
   return out;
 }
+/** 808: ogni nota dura fino alla nota dopo, al massimo una battuta. */
+export const note808 = (basso) => noteDi(basso, 16);
+/** Melodia: ogni nota dura fino alla nota dopo, al massimo un quarto (4 passi). */
+export const noteMelodia = (melodia) => noteDi(melodia, 4);
 
 /** Tocco sulla griglia dell'808: mette la nota, la cambia, o la toglie se è la stessa. */
 export function cambia808(basso, passo, r) {

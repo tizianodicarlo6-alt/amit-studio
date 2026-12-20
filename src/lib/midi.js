@@ -1,0 +1,92 @@
+// File MIDI della bozza per "Manda al producer": lo apre qualunque programma (FL Studio, Logic, Ableton).
+// Tracce: Batteria (canale 10), Accordi, 808, Melodia. Con BPM, tonalità e 4/4. Logica pura, testata in midi.test.js.
+// Ripreso dalla V2 (amit/src/features/bozza/midi.js).
+import { SUONI, PASSI, normalizzaBozza } from './bozza.js';
+import { BATTUTE, accordo, nota808, notaMelodia, note808, noteMelodia, scala } from './armonia.js';
+
+const PPQ = 96; // tick per quarto
+const PASSO = PPQ / 4; // un sedicesimo
+const GM = { kick: 36, snare: 38, clap: 39, hat: 42, ohat: 46, perc: 37 }; // note General MIDI della batteria
+
+function lunghezzaVariabile(n) {
+  const out = [n & 0x7f];
+  while ((n >>= 7)) out.unshift((n & 0x7f) | 0x80);
+  return out;
+}
+const testo = (s) => [...new TextEncoder().encode(s)];
+
+function traccia(eventi, nome) {
+  // a parità di tempo prima i "note off"
+  const ordinati = [...eventi].sort((a, b) => a.tick - b.tick || (a.off ? -1 : 0) - (b.off ? -1 : 0));
+  const corpo = [0x00, 0xff, 0x03, ...lunghezzaVariabile(testo(nome).length), ...testo(nome)];
+  let ultimo = 0;
+  for (const e of ordinati) {
+    corpo.push(...lunghezzaVariabile(e.tick - ultimo), ...e.dati);
+    ultimo = e.tick;
+  }
+  corpo.push(0x00, 0xff, 0x2f, 0x00);
+  const n = corpo.length;
+  return [...testo('MTrk'), (n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255, ...corpo];
+}
+
+const nota = (canale, altezza, tick, durata, forza = 100) => [
+  { tick, dati: [0x90 | canale, altezza, forza] },
+  { tick: tick + Math.max(1, durata), dati: [0x80 | canale, altezza, 0], off: true },
+];
+
+/** Diesis/bemolle in chiave (−7…+7) della tonalità. */
+export function armatura(t) {
+  const { radice, minore } = scala(t);
+  const relativa = minore ? (radice + 3) % 12 : radice;
+  const SF = [0, -5, 2, -3, 4, -1, 6, 1, -4, 3, -2, 5];
+  return { sf: SF[relativa], minore };
+}
+
+/** Il file MIDI (Uint8Array) con `giri` ripetizioni del giro di 4 battute. */
+export function creaMidi(grezza, giri = 2) {
+  const b = normalizzaBozza(grezza);
+  const usPerQuarto = Math.round(60000000 / b.bpm);
+  const { sf, minore } = armatura(b.tonalita);
+  const meta = [
+    { tick: 0, dati: [0xff, 0x51, 0x03, (usPerQuarto >> 16) & 255, (usPerQuarto >> 8) & 255, usPerQuarto & 255] },
+    { tick: 0, dati: [0xff, 0x58, 0x04, 0x04, 0x02, 0x18, 0x08] },
+    { tick: 0, dati: [0xff, 0x59, 0x02, sf & 255, minore ? 1 : 0] },
+  ];
+  const swing = (p) => (p % 2 === 1 ? Math.round((b.swing / 100) * PASSO * 0.5) : 0);
+  const batteria = [];
+  const accordi = [];
+  const basso = [];
+  const melodia = [];
+  const giro = BATTUTE * PASSI;
+  for (let g = 0; g < giri; g++) {
+    const inizio = g * giro * PASSO;
+    for (let bt = 0; bt < BATTUTE; bt++) {
+      const base = inizio + bt * PASSI * PASSO;
+      for (let p = 0; p < PASSI; p++) {
+        for (const s of SUONI) {
+          const v = b.passi[s.id][p];
+          if (!v) continue;
+          for (let k = 0; k < v; k++) batteria.push(...nota(9, GM[s.id], base + p * PASSO + swing(p) + Math.round((k * PASSO) / v), Math.round(PASSO / v / 2), k ? 80 : 105));
+        }
+      }
+      const gr = b.accordi[bt];
+      if (gr != null) for (const m of accordo(b.tonalita, gr)) accordi.push(...nota(1, m, base, PASSI * PASSO - 4, 80));
+    }
+    for (const n of note808(b.basso)) basso.push(...nota(2, nota808(b.tonalita, n.riga), inizio + n.passo * PASSO + swing(n.passo), n.durata * PASSO - 2, 110));
+    for (const n of noteMelodia(b.melodia)) melodia.push(...nota(0, notaMelodia(b.tonalita, n.riga), inizio + n.passo * PASSO + swing(n.passo), n.durata * PASSO - 2, 100));
+  }
+  const tracce = [traccia(meta, `${b.titolo || 'Bozza'} - ${b.bpm} BPM - ${b.tonalita}`), traccia(batteria, 'Batteria'), traccia(accordi, 'Accordi'), traccia(basso, '808'), traccia(melodia, 'Melodia')];
+  const testa = [...testo('MThd'), 0, 0, 0, 6, 0, 1, 0, tracce.length, (PPQ >> 8) & 255, PPQ & 255];
+  return new Uint8Array([...testa, ...tracce.flat()]);
+}
+
+/** Nome di file pulito per i file da mandare. */
+export function nomeFile(titolo, bpm, tonalita) {
+  const base = (titolo || 'bozza')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-zA-Z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .toLowerCase();
+  return `${base || 'bozza'}-${bpm}bpm-${tonalita.replace('#', 'diesis')}`;
+}
