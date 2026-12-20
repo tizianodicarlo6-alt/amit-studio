@@ -2,7 +2,7 @@
 // pad che suonano subito e loop a tempo preciso con l'orologio dell'audio.
 // I 6 suoni si preparano UNA volta come audio pronto (OfflineAudioContext), poi si suonano senza calcoli.
 import { SUONI, PASSI, durataPasso, colpiDelPasso, passoDaTempo, tempoPasso } from '../lib/bozza.js';
-import { BATTUTE, accordo, nota808, note808, notaMelodia, noteMelodia } from '../lib/armonia.js';
+import { BATTUTE, accordo, accordoTenuto, nota808, note808, notaMelodia, noteMelodia } from '../lib/armonia.js';
 
 const PASSI_GIRO = BATTUTE * PASSI;
 const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
@@ -291,11 +291,10 @@ function programmaPasso(ctx, out, buffers, b, giro, inizio, outNote = out) {
       src.start(Math.max(inizio + (t - passo * d), ctx.currentTime));
     });
   }
-  // accordo a inizio battuta: dura finché non cambia (al massimo fino alla fine del giro)
-  if (passo === 0 && b.accordi?.[battuta] != null && vol('accordi') > 0) {
-    let fino = battuta + 1;
-    while (fino < BATTUTE && b.accordi[fino] == null) fino++;
-    for (const m of accordo(b.tonalita, b.accordi[battuta])) suonaNota(ctx, uscitaParte(ctx, outNote, 'accordi', vol('accordi')), b.strumento, m, t0, (fino - battuta) * PASSI * d - 0.02);
+  // accordo a inizio battuta, per una battuta: una battuta vuota ripete quello di prima (accordoTenuto)
+  const gr = passo === 0 && b.accordi ? accordoTenuto(b.accordi, battuta) : null;
+  if (gr != null && vol('accordi') > 0) {
+    for (const m of accordo(b.tonalita, gr)) suonaNota(ctx, uscitaParte(ctx, outNote, 'accordi', vol('accordi')), b.strumento, m, t0, PASSI * d - 0.02);
   }
   if (vol('basso') > 0)
     for (const n of b.note808 || note808(b.basso || [])) {
@@ -310,15 +309,10 @@ function programmaPasso(ctx, out, buffers, b, giro, inizio, outNote = out) {
 /** Accordo che deve suonare adesso a metà battuta (dopo un cambio): riparte dal passo giro per il tempo che resta. */
 function riprendiAccordo(ctx, out, b, giro, inizio) {
   const passo = giro % PASSI;
-  const battuta = Math.floor(giro / PASSI);
-  let k = battuta;
-  while (k > 0 && b.accordi[k] == null) k--;
-  if (b.accordi[k] == null) return;
-  let fino = battuta + 1;
-  while (fino < BATTUTE && b.accordi[fino] == null) fino++;
-  const d = durataPasso(b.bpm);
-  const resta = (fino * PASSI - battuta * PASSI - passo) * d - 0.02;
-  for (const m of accordo(b.tonalita, b.accordi[k])) suonaNota(ctx, out, b.strumento, m, inizio, resta, (b.mix?.accordi ?? 80) / 100);
+  const g = accordoTenuto(b.accordi || [], Math.floor(giro / PASSI));
+  if (g == null) return;
+  const resta = (PASSI - passo) * durataPasso(b.bpm) - 0.02; // fino alla fine della battuta
+  for (const m of accordo(b.tonalita, g)) suonaNota(ctx, out, b.strumento, m, inizio, resta, (b.mix?.accordi ?? 80) / 100);
 }
 
 /** Calcola l'audio della bozza (giri interi, con la coda finale): per "Usa come beat". */

@@ -134,3 +134,11 @@ test('mix e melodia nella bozza: valori base e riparati', () => {
   m.melodia[3] = 1;
   assert.equal(armoniaVuota(m), false);
 });
+
+test('battuta senza accordo: tiene quello di prima, anche dal giro precedente', async () => {
+  const { accordoTenuto } = await import('./armonia.js');
+  assert.deepEqual([0, 1, 2, 3].map((i) => accordoTenuto([0, null, null, null], i)), [0, 0, 0, 0]);
+  assert.deepEqual([0, 1, 2, 3].map((i) => accordoTenuto([null, null, 5, null], i)), [5, 5, 5, 5]);
+  assert.deepEqual([0, 1, 2, 3].map((i) => accordoTenuto([0, 5, null, 6], i)), [0, 5, 5, 6]);
+  assert.equal(accordoTenuto([null, null, null, null], 2), null);
+});

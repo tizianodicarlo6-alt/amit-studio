@@ -2,7 +2,7 @@
 // Tracce: Batteria (canale 10), Accordi, 808, Melodia. Con BPM, tonalità e 4/4. Logica pura, testata in midi.test.js.
 // Ripreso dalla V2 (amit/src/features/bozza/midi.js).
 import { SUONI, PASSI, normalizzaBozza } from './bozza.js';
-import { BATTUTE, accordo, nota808, notaMelodia, note808, noteMelodia, scala } from './armonia.js';
+import { BATTUTE, accordo, accordoTenuto, nota808, notaMelodia, note808, noteMelodia, scala } from './armonia.js';
 
 const PPQ = 96; // tick per quarto
 const PASSO = PPQ / 4; // un sedicesimo
@@ -71,7 +71,7 @@ export function creaMidi(grezza, giri = 2) {
           for (let k = 0; k < v; k++) batteria.push(...nota(9, GM[s.id], base + p * PASSO + swing(p) + Math.round((k * PASSO) / v), Math.round(PASSO / v / 2), k ? 80 : 105));
         }
       }
-      const gr = b.accordi[bt];
+      const gr = accordoTenuto(b.accordi, bt); // come nell'audio: la battuta vuota tiene l'accordo
       if (gr != null && on('accordi')) for (const m of accordo(b.tonalita, gr)) accordi.push(...nota(1, m, base, PASSI * PASSO - 4, 80));
     }
     // con lo swing la nota finisce dove inizia (spostata) la successiva, mai dopo

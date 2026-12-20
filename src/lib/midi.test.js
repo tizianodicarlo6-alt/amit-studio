@@ -28,10 +28,10 @@ test('note di batteria, accordi, 808 e melodia', () => {
   b.melodia[4] = 2;
   const vuoto = contaNote(creaMidi(nuovaBozza(1), 1));
   const pieno = contaNote(creaMidi(b, 1));
-  // 4 cassa (una per battuta) + 3 note dell'accordo + 1 808 + 1 melodia
-  assert.equal(pieno - vuoto, 9);
+  // 4 cassa (una per battuta) + accordo tenuto su 4 battute (3 note × 4) + 1 808 + 1 melodia
+  assert.equal(pieno - vuoto, 18);
   // due giri = il doppio
-  assert.equal(contaNote(creaMidi(b, 2)) - vuoto, 18);
+  assert.equal(contaNote(creaMidi(b, 2)) - vuoto, 36);
 });
 
 test('con lo swing una nota finisce prima che inizi la successiva', () => {

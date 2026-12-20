@@ -157,3 +157,15 @@ export const noteMelodia = (melodia) => noteDi(melodia, 4);
 export function cambia808(basso, passo, r) {
   return basso.map((v, i) => (i === passo ? (v === r ? null : r) : v));
 }
+
+/**
+ * L'accordo che suona nella battuta: il suo, oppure quello di prima (anche dal giro precedente, perché il giro si ripete).
+ * Così una battuta vuota tiene l'accordo, e piano, campane e pluck lo risuonano a ogni battuta.
+ */
+export function accordoTenuto(accordi, battuta) {
+  for (let k = 0; k < BATTUTE; k++) {
+    const g = accordi[(battuta - k + BATTUTE) % BATTUTE];
+    if (g != null) return g;
+  }
+  return null;
+}
