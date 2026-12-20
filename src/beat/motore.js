@@ -149,6 +149,19 @@ const voci = {
   },
 };
 
+/** L'uscita di una parte (batteria, accordi, 808, melodia) verso `out`: creata una volta sola, poi cambia solo il volume. */
+const uscite = new WeakMap();
+function uscitaParte(ctx, out, parte, vol) {
+  let m = uscite.get(out);
+  if (!m) uscite.set(out, (m = {}));
+  if (!m[parte]) {
+    m[parte] = ctx.createGain();
+    m[parte].connect(out);
+  }
+  if (m[parte].gain.value !== vol) m[parte].gain.value = vol;
+  return m[parte];
+}
+
 /** Un'uscita col volume della parte (0-1); a 1 è l'uscita stessa. */
 function conVolume(ctx, out, vol) {
   if (vol === 1) return out;
@@ -266,13 +279,14 @@ function programmaPasso(ctx, out, buffers, b, giro, inizio, outNote = out) {
   const t0 = inizio + (tempoPasso(passo, b.bpm, b.swing) - passo * d); // con lo swing
   const mix = b.mix || {};
   const vol = (p) => (mix[p] ?? 80) / 100;
-  const outBatteria = conVolume(ctx, out, vol('batteria'));
+  const outBatteria = uscitaParte(ctx, out, 'batteria', vol('batteria'));
+  const outRullo = uscitaParte(ctx, outBatteria, 'rullo', 0.75);
   if (vol('batteria') > 0)
   for (const s of SUONI) {
     colpiDelPasso(b.passi[s.id][passo], passo, b.bpm, b.swing).forEach((t, k) => {
       const src = ctx.createBufferSource();
       src.buffer = buffers[s.id];
-      const dest = conVolume(ctx, outBatteria, k > 0 ? 0.75 : 1);
+      const dest = k > 0 ? outRullo : outBatteria;
       src.connect(dest);
       src.start(Math.max(inizio + (t - passo * d), ctx.currentTime));
     });
@@ -281,15 +295,15 @@ function programmaPasso(ctx, out, buffers, b, giro, inizio, outNote = out) {
   if (passo === 0 && b.accordi?.[battuta] != null && vol('accordi') > 0) {
     let fino = battuta + 1;
     while (fino < BATTUTE && b.accordi[fino] == null) fino++;
-    for (const m of accordo(b.tonalita, b.accordi[battuta])) suonaNota(ctx, outNote, b.strumento, m, t0, (fino - battuta) * PASSI * d - 0.02, vol('accordi'));
+    for (const m of accordo(b.tonalita, b.accordi[battuta])) suonaNota(ctx, uscitaParte(ctx, outNote, 'accordi', vol('accordi')), b.strumento, m, t0, (fino - battuta) * PASSI * d - 0.02);
   }
   if (vol('basso') > 0)
     for (const n of b.note808 || note808(b.basso || [])) {
-      if (n.passo === giro) suona808(ctx, outNote, nota808(b.tonalita, n.riga), t0, n.durata * d - 0.01, vol('basso'));
+      if (n.passo === giro) suona808(ctx, uscitaParte(ctx, outNote, 'basso', vol('basso')), nota808(b.tonalita, n.riga), t0, n.durata * d - 0.01);
     }
   if (vol('melodia') > 0)
     for (const n of b.noteMelodia || noteMelodia(b.melodia || [])) {
-      if (n.passo === giro) suonaNota(ctx, outNote, b.suonoMelodia || 'piano', notaMelodia(b.tonalita, n.riga), t0, n.durata * d - 0.01, vol('melodia'));
+      if (n.passo === giro) suonaNota(ctx, uscitaParte(ctx, outNote, 'melodia', vol('melodia')), b.suonoMelodia || 'piano', notaMelodia(b.tonalita, n.riga), t0, n.durata * d - 0.01);
     }
 }
 
@@ -408,7 +422,7 @@ export class MotoreBatteria {
       this.bpmGiro = b.bpm;
     }
     // accordi e 808 suonano su un'uscita a parte: se cambiano (o cambia il BPM), quelli già partiti sfumano subito
-    if (!this.busNote || this.armoniaVista !== b.accordi || this.strumentoVisto !== b.strumento || this.tonalitaVista !== b.tonalita || this.bpmNote !== b.bpm || this.bassoVisto !== b.basso || this.melodiaVista !== b.melodia || this.suonoMelVisto !== b.suonoMelodia) {
+    if (!this.busNote || this.armoniaVista !== b.accordi || this.strumentoVisto !== b.strumento || this.tonalitaVista !== b.tonalita || this.bpmNote !== b.bpm) {
       this.sfumaNote();
       this.busNote = this.ctx.createGain();
       this.busNote.connect(this.uscita);

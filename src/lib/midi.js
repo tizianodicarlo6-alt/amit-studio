@@ -58,11 +58,13 @@ export function creaMidi(grezza, giri = 2) {
   const basso = [];
   const melodia = [];
   const giro = BATTUTE * PASSI;
+  const on = (parte) => b.mix[parte] > 0; // le parti spente nel Mix non vanno nel file
   for (let g = 0; g < giri; g++) {
     const inizio = g * giro * PASSO;
     for (let bt = 0; bt < BATTUTE; bt++) {
       const base = inizio + bt * PASSI * PASSO;
       for (let p = 0; p < PASSI; p++) {
+        if (on('batteria'))
         for (const s of SUONI) {
           const v = b.passi[s.id][p];
           if (!v) continue;
@@ -70,10 +72,12 @@ export function creaMidi(grezza, giri = 2) {
         }
       }
       const gr = b.accordi[bt];
-      if (gr != null) for (const m of accordo(b.tonalita, gr)) accordi.push(...nota(1, m, base, PASSI * PASSO - 4, 80));
+      if (gr != null && on('accordi')) for (const m of accordo(b.tonalita, gr)) accordi.push(...nota(1, m, base, PASSI * PASSO - 4, 80));
     }
-    for (const n of note808(b.basso)) basso.push(...nota(2, nota808(b.tonalita, n.riga), inizio + n.passo * PASSO + swing(n.passo), n.durata * PASSO - 2, 110));
-    for (const n of noteMelodia(b.melodia)) melodia.push(...nota(0, notaMelodia(b.tonalita, n.riga), inizio + n.passo * PASSO + swing(n.passo), n.durata * PASSO - 2, 100));
+    // con lo swing la nota finisce dove inizia (spostata) la successiva, mai dopo
+    const tra = (n) => [inizio + n.passo * PASSO + swing(n.passo), (n.durata * PASSO + swing(n.passo + n.durata) - swing(n.passo)) - 2];
+    if (on('basso')) for (const n of note808(b.basso)) basso.push(...nota(2, nota808(b.tonalita, n.riga), ...tra(n), 110));
+    if (on('melodia')) for (const n of noteMelodia(b.melodia)) melodia.push(...nota(0, notaMelodia(b.tonalita, n.riga), ...tra(n), 100));
   }
   const tracce = [traccia(meta, `${b.titolo || 'Bozza'} - ${b.bpm} BPM - ${b.tonalita}`), traccia(batteria, 'Batteria'), traccia(accordi, 'Accordi'), traccia(basso, '808'), traccia(melodia, 'Melodia')];
   const testa = [...testo('MThd'), 0, 0, 0, 6, 0, 1, 0, tracce.length, (PPQ >> 8) & 255, PPQ & 255];
