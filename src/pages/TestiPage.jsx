@@ -43,7 +43,7 @@ export default function TestiPage({ attiva, mostra }) {
   const idee = useLiveQuery(() => leggiTutti('idee', 'creata'), []);
   const beat = useLiveQuery(() => db.beat.toArray(), []);
   const progetti = useLiveQuery(() => leggiTutti('progetti', 'modificata'), []);
-  const pezziConTake = useLiveQuery(() => pezziConTake(), []);
+  const conTake = useLiveQuery(() => pezziConTake(), []);
   const pezzoPerId = useMemo(() => new Map((pezzi || []).map((p) => [p.id, p])), [pezzi]);
   const beatPerId = useMemo(() => new Map((beat || []).map((b) => [b.id, b])), [beat]);
 
@@ -141,7 +141,7 @@ export default function TestiPage({ attiva, mostra }) {
       {vista === 'progetti' && (
         <ul className="lista progetti">
           {(progetti || []).map((pr) => {
-            const stati = (pr.tracce || []).map((id) => statoTraccia(pezzoPerId.get(id), pezziConTake?.has(id) ? 1 : 0));
+            const stati = (pr.tracce || []).map((id) => statoTraccia(pezzoPerId.get(id), conTake?.has(id) ? 1 : 0));
             const r = riepilogo(stati);
             return (
               <li key={pr.id}>

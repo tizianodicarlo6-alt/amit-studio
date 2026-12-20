@@ -1,9 +1,11 @@
 # Pubblica l'app su GitHub Pages a ogni modifica del ramo "main".
+# Prima la prova con il motore di Safari (scripts/prova-safari.mjs): se l'app resta nera, non si pubblica.
+# Sugli altri rami fa solo le prove, senza pubblicare.
 name: Pubblica su GitHub Pages
 
 on:
   push:
-    branches: [main]
+    branches: ["**"]
   workflow_dispatch:
 
 permissions:
@@ -12,7 +14,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  group: pages-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -29,12 +31,17 @@ jobs:
       - run: npm run build
         env:
           BASE_PATH: /${{ github.event.repository.name }}/
+      - run: npx playwright install --with-deps webkit
+      - run: npm run prova-safari
+        env:
+          BASE_PATH: /${{ github.event.repository.name }}/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
 
   deploy:
     needs: build
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
