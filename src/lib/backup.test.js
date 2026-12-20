@@ -159,3 +159,14 @@ test('le bozze di beat passano nel backup, riparate, e non si doppiano', () => {
   assert.equal(daRipristinare(b, { bozze: [{ titolo: 'Idea notte', creata: 80 }] }).bozze.length, 0);
   assert.deepEqual(daRipristinare(JSON.parse(JSON.stringify(creaBackup({ pezzi }))), {}).bozze, []);
 });
+
+test('accordi e 808 delle bozze passano nel backup', () => {
+  const basso = Array(64).fill(null);
+  basso[0] = 2;
+  const bozze = [{ titolo: 'Con 808', bpm: 140, swing: 0, passi: {}, tonalita: 'Cm', strumento: 'piano', accordi: [0, 5, 2, 6], basso, creata: 1, modificata: 2 }];
+  const r = daRipristinare(JSON.parse(JSON.stringify(creaBackup({ pezzi, bozze }))), {});
+  assert.equal(r.bozze[0].tonalita, 'Cm');
+  assert.equal(r.bozze[0].strumento, 'piano');
+  assert.deepEqual(r.bozze[0].accordi, [0, 5, 2, 6]);
+  assert.equal(r.bozze[0].basso[0], 2);
+});

@@ -236,7 +236,7 @@ function suonaNota(ctx, out, strumento, midi, t, durata) {
  * Programma un passo del giro (batteria + accordi + 808) all'istante inizio (senza swing).
  * Usata sia dal loop dal vivo sia dal "Usa come beat" (audio calcolato in anticipo).
  */
-function programmaPasso(ctx, out, buffers, b, giro, inizio) {
+function programmaPasso(ctx, out, buffers, b, giro, inizio, outNote = out) {
   const passo = giro % PASSI;
   const battuta = Math.floor(giro / PASSI);
   const d = durataPasso(b.bpm);
@@ -259,11 +259,25 @@ function programmaPasso(ctx, out, buffers, b, giro, inizio) {
   if (passo === 0 && b.accordi?.[battuta] != null) {
     let fino = battuta + 1;
     while (fino < BATTUTE && b.accordi[fino] == null) fino++;
-    for (const m of accordo(b.tonalita, b.accordi[battuta])) suonaNota(ctx, out, b.strumento, m, t0, (fino - battuta) * PASSI * d - 0.02);
+    for (const m of accordo(b.tonalita, b.accordi[battuta])) suonaNota(ctx, outNote, b.strumento, m, t0, (fino - battuta) * PASSI * d - 0.02);
   }
   for (const n of b.note808 || note808(b.basso || [])) {
-    if (n.passo === giro) suona808(ctx, out, nota808(b.tonalita, n.riga), t0, n.durata * d - 0.01);
+    if (n.passo === giro) suona808(ctx, outNote, nota808(b.tonalita, n.riga), t0, n.durata * d - 0.01);
   }
+}
+
+/** Accordo che deve suonare adesso a metà battuta (dopo un cambio): riparte dal passo giro per il tempo che resta. */
+function riprendiAccordo(ctx, out, b, giro, inizio) {
+  const passo = giro % PASSI;
+  const battuta = Math.floor(giro / PASSI);
+  let k = battuta;
+  while (k > 0 && b.accordi[k] == null) k--;
+  if (b.accordi[k] == null) return;
+  let fino = battuta + 1;
+  while (fino < BATTUTE && b.accordi[fino] == null) fino++;
+  const d = durataPasso(b.bpm);
+  const resta = (fino * PASSI - battuta * PASSI - passo) * d - 0.02;
+  for (const m of accordo(b.tonalita, b.accordi[k])) suonaNota(ctx, out, b.strumento, m, inizio, resta);
 }
 
 /** Calcola l'audio della bozza (giri interi, con la coda finale): per "Usa come beat". */
@@ -366,6 +380,18 @@ export class MotoreBatteria {
       this.inizioCiclo = this.prossimo - this.giro * d;
       this.bpmGiro = b.bpm;
     }
+    // accordi e 808 suonano su un'uscita a parte: se cambiano (o cambia il BPM), quelli già partiti sfumano subito
+    if (!this.busNote || this.armoniaVista !== b.accordi || this.strumentoVisto !== b.strumento || this.tonalitaVista !== b.tonalita || this.bpmNote !== b.bpm || this.bassoVisto !== b.basso) {
+      this.sfumaNote();
+      this.busNote = this.ctx.createGain();
+      this.busNote.connect(this.uscita);
+      this.armoniaVista = b.accordi;
+      this.strumentoVisto = b.strumento;
+      this.tonalitaVista = b.tonalita;
+      this.bpmNote = b.bpm;
+      // a metà battuta l'accordo sfumato si riprende subito, dal passo dopo fino alla fine della sua durata
+      this.riprendi = true;
+    }
     if (this.bassoVisto !== b.basso) {
       this.bassoVisto = b.basso;
       this.note = note808(b.basso || []);
@@ -374,16 +400,33 @@ export class MotoreBatteria {
     while (this.prossimo < this.ctx.currentTime + AVANTI) {
       if (this.passo === 0) this.inizioGiro = this.prossimo;
       if (this.giro === 0) this.inizioCiclo = this.prossimo;
-      programmaPasso(this.ctx, this.uscita, this.suoni, bb, this.giro, this.prossimo);
+      programmaPasso(this.ctx, this.uscita, this.suoni, bb, this.giro, this.prossimo, this.busNote);
+      if (this.riprendi) {
+        this.riprendi = false;
+        if (this.passo !== 0) riprendiAccordo(this.ctx, this.busNote, bb, this.giro, this.prossimo);
+      }
       this.prossimo += d;
       this.passo = (this.passo + 1) % PASSI;
       this.giro = (this.giro + 1) % PASSI_GIRO;
     }
   }
 
+  /** Spegne in fretta accordi e 808 già programmati. */
+  sfumaNote() {
+    const bus = this.busNote;
+    if (!bus || !this.ctx) return;
+    const t = this.ctx.currentTime;
+    bus.gain.cancelScheduledValues(t);
+    bus.gain.setValueAtTime(bus.gain.value, t);
+    bus.gain.linearRampToValueAtTime(0, t + 0.04);
+    setTimeout(() => bus.disconnect(), 200);
+    this.busNote = null;
+  }
+
   ferma() {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
+    this.sfumaNote();
   }
 
   /** Secondi dall'inizio del giro in corso, per quello che si SENTE adesso. */
